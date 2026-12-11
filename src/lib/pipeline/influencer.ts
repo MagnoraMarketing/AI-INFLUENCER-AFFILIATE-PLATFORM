@@ -1,5 +1,8 @@
 import { one, query } from "../db";
 import { DEFAULT_PERSONA, Persona } from "../content/persona";
+import { hfImage } from "../hf/service";
+import { saveMedia } from "../media/store";
+import { toJpeg } from "../video/ffmpeg";
 
 /** Henter aktiv influencer; opretter standardprofilen første gang. */
 export async function getActiveProfile(): Promise<Persona & { id: number }> {
@@ -35,10 +38,37 @@ export async function primaryReferenceImage(profileId: number): Promise<string |
   return a?.url ?? null;
 }
 
-export async function addReferenceImage(profileId: number, url: string, description: string | null, primary: boolean, storageKey: string | null = null) {
+export async function addReferenceImage(profileId: number, url: string, description: string | null, primary: boolean, mediaId: number | null = null) {
   if (primary) await query("UPDATE influencer_assets SET is_primary=false WHERE profile_id=$1 AND kind='reference_image'", [profileId]);
   await query(
-    `INSERT INTO influencer_assets (profile_id, kind, url, storage_key, description, is_primary) VALUES ($1,'reference_image',$2,$3,$4,$5)`,
-    [profileId, url, storageKey, description, primary],
+    `INSERT INTO influencer_assets (profile_id, kind, url, media_id, description, is_primary) VALUES ($1,'reference_image',$2,$3,$4,$5)`,
+    [profileId, url, mediaId, description, primary],
   );
+}
+
+export async function setPrimaryReference(assetId: number) {
+  const a = await one<any>("SELECT profile_id FROM influencer_assets WHERE id=$1", [assetId]);
+  if (!a) return;
+  await query("UPDATE influencer_assets SET is_primary=(id=$1) WHERE profile_id=$2 AND kind='reference_image'", [assetId, a.profile_id]);
+}
+
+/** Engelsk billedprompt (FLUX forstår engelsk bedst) – samme identitet som persona-beskrivelsen. */
+export function referencePrompt(extra = "") {
+  return (
+    "Photorealistic smartphone photo, vertical portrait. A 27-year-old Scandinavian woman, oval face, light freckles on nose and cheeks, " +
+    "grey-green eyes, natural dark-blonde eyebrows, shoulder-length dark-blonde hair with soft waves and a middle part tucked behind one ear, " +
+    "minimal makeup with a light glow, friendly open expression, oversized beige knit sweater, simple gold jewelry. " +
+    "She sits at a dining table in a bright Nordic minimalist home, light wood and linen tones, natural daylight, looking at the camera and smiling. " +
+    "Realistic skin texture, no filters, no text. " +
+    extra
+  ).trim();
+}
+
+/** Laver et nyt referencebillede af influenceren gratis (FLUX via Hugging Face) og gør det til hovedbillede. */
+export async function generateReferenceImage(extra = "") {
+  const profile = await getActiveProfile();
+  const img = await toJpeg(await hfImage(referencePrompt(extra)));
+  const media = await saveMedia(img, { kind: "reference", mime: "image/jpeg" });
+  await addReferenceImage(profile.id, media.url, "Genereret gratis med FLUX.1 (Hugging Face)", true, media.id);
+  return media;
 }

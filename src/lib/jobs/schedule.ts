@@ -15,17 +15,17 @@ export async function scheduleTask(task: string) {
       if (env("PARTNERADS_KEY")) await q("partnerads.sync_programs", day);
       await q("partnerads.import_feeds", day);
       await q("products.rank", day);
-      await q("fal.check_free_access", day);
+      await q("hf.resume", hour);
       await q("content.plan", day);
       if (env("PARTNERADS_KEY")) {
         await q("partnerads.import_clicks", day);
         await q("partnerads.import_sales", day);
       }
-      await q("video.poll", hour);
+      await q("media.purge", day);
       break;
     }
     case "publish": {
-      await q("video.poll", hour);
+      await q("hf.resume", hour);
       await q("tiktok.publish_due", hour);
       await q("tiktok.check_status", hour);
       break;
@@ -38,10 +38,10 @@ export async function scheduleTask(task: string) {
       break;
     }
     case "tick":
-      await q("video.poll", hour);
+      await q("hf.resume", hour);
       break;
     default:
       throw new Error(`Ukendt cron-opgave: ${task}`);
   }
-  return runJobs({ budgetMs: 50_000 });
+  return runJobs({ budgetMs: 270_000 });
 }

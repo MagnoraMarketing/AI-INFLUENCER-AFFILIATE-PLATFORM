@@ -5,7 +5,6 @@ import { importFeed, storeSales } from "@/lib/pipeline/partnerads";
 import { rankAllProducts } from "@/lib/pipeline/products";
 import { createProjectForProduct } from "@/lib/pipeline/content";
 import { runJobs } from "@/lib/jobs/runner";
-import { setSetting } from "@/lib/settings";
 
 const FEED = `<?xml version="1.0" encoding="utf-8"?><produkter>
 <produkt><produktid>BC1</produktid><produktnavn>Gulvsæbe 1L</produktnavn><beskrivelse>Mild gulvsæbe til trægulve. Svanemærket og parfumefri.</beskrivelse><nypris>89,00</nypris><billedurl>https://img/1.jpg</billedurl><vareurl>https://www.partner-ads.com/dk/klikbanner.php?partnerid=1&amp;bannerid=2&amp;htmlurl=https://basicclean.dk/1</vareurl><lagerantal>10</lagerantal></produkt>
@@ -15,8 +14,7 @@ const FEED = `<?xml version="1.0" encoding="utf-8"?><produkter>
 describe("End-to-end pipeline (uden betalte tjenester)", () => {
   beforeAll(async () => {
     await freshDb();
-    delete process.env.FAL_KEY;
-    delete process.env.ELEVENLABS_API_KEY;
+    delete process.env.HF_TOKEN;
     vi.stubGlobal("fetch", async (url: string) => {
       if (String(url).includes("feed")) return new Response(new TextEncoder().encode(FEED), { status: 200 });
       throw new Error(`Uventet netværkskald: ${url}`);
@@ -46,23 +44,23 @@ describe("End-to-end pipeline (uden betalte tjenester)", () => {
     expect(Number(lead.score)).toBeGreaterThan(0);
 
     const pid = (await one<any>("SELECT id FROM products WHERE external_id='BC1'")).id;
-    await setSetting("fal_generation_enabled", true);
     const projectId = await createProjectForProduct(pid);
-    await runJobs({ budgetMs: 20_000 });
+    await runJobs({ budgetMs: 280_000 });
 
     const vp = await one<any>("SELECT * FROM video_projects WHERE id=$1", [projectId]);
-    expect(vp.status).toBe("WAITING_FOR_FREE_GENERATION");
+    expect(["BLOCKED", "WAITING_FOR_FREE_GENERATION"]).toContain(vp.status);
     expect(vp.hook).toBeTruthy();
     const link = await one<any>("SELECT * FROM affiliate_links WHERE id=$1", [vp.affiliate_link_id]);
     expect(link.target_url).toContain(`uid=v${projectId}`);
     const script = await one<any>("SELECT * FROM video_scripts WHERE video_project_id=$1", [projectId]);
     expect(script.full_text).toMatch(/^Annonce\./);
-    const gen = await one<any>("SELECT * FROM jobs WHERE type='video.generate' AND video_project_id=$1", [projectId]);
-    expect(gen.status).toBe("WAITING_FOR_FREE_GENERATION");
-    expect(gen.error).toContain("BLOCKED – FREE ACCESS NOT VERIFIED");
+    const voice = await one<any>("SELECT * FROM jobs WHERE type='content.voice' AND video_project_id=$1", [projectId]);
+    expect(voice.status).toBe("BLOCKED");
+    expect(voice.error).toContain("IKKE FORBUNDET");
     expect((await one<any>("SELECT count(*)::int c FROM video_generations")).c).toBe(0);
-    const logs = await one<any>("SELECT count(*)::int c FROM fal_usage_logs WHERE action='GUARD_BLOCK'");
+    const logs = await one<any>("SELECT count(*)::int c FROM generation_logs WHERE action='BLOCK'");
     expect(logs.c).toBe(1);
+    expect((await one<any>("SELECT count(*)::int c FROM generation_logs WHERE action='SUBMIT'")).c).toBe(0);
   });
 
   it("gemmer kun faktiske salg og attribuerer via uid", async () => {

@@ -8,13 +8,16 @@ import { enqueue, retryJob, cancelJob } from "@/lib/jobs/engine";
 import { runJobs } from "@/lib/jobs/runner";
 import { scheduleTask } from "@/lib/jobs/schedule";
 import { log, errMsg } from "@/lib/logger";
-import { checkFreeAccess, refreshPrices } from "@/lib/fal/protection";
+import { checkHf } from "@/lib/hf/service";
+import { whoami } from "@/lib/hf/gradio";
+import { saveMedia } from "@/lib/media/store";
+import { toJpeg } from "@/lib/video/ffmpeg";
 import { createProjectForProduct } from "@/lib/pipeline/content";
 import { approvePublishingJob } from "@/lib/pipeline/publish";
 import { importSalesCsv } from "@/lib/pipeline/partnerads";
-import { addReferenceImage, getActiveProfile } from "@/lib/pipeline/influencer";
+import { addReferenceImage, generateReferenceImage, getActiveProfile, setPrimaryReference } from "@/lib/pipeline/influencer";
 import { revokeToken } from "@/lib/tiktok/api";
-import { decrypt } from "@/lib/crypto";
+import { decrypt, encrypt } from "@/lib/crypto";
 
 const bool = (f: FormData, k: string) => f.get(k) === "on" || f.get(k) === "true";
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
@@ -65,14 +68,13 @@ export async function cancelJobAction(formData: FormData) {
 }
 
 const EDITABLE: SettingKey[] = [
-  "fal_generation_enabled",
-  "fal_video_endpoint",
-  "fal_compose_endpoint",
-  "fal_auto_topup_disabled_confirmed",
-  "fal_max_generations_per_day",
-  "tts_enabled",
-  "tts_voice_id",
-  "tts_model_id",
+  "auto_video",
+  "voice",
+  "clip_seconds",
+  "hf_max_runs_per_day",
+  "hf_video_space",
+  "hf_tts_space",
+  "hf_image_space",
   "tiktok_app_audited",
   "tiktok_default_privacy",
   "tiktok_require_manual_approval",
@@ -94,78 +96,116 @@ export async function saveSettings(formData: FormData) {
     else if (typeof def === "number") {
       v = Number(formData.get(k));
       if (!isFinite(v) || v < 0) continue;
-      if (k === "fal_max_generations_per_day") v = Math.min(10, Math.floor(v));
+      if (k === "hf_max_runs_per_day") v = Math.min(20, Math.max(1, Math.floor(v)));
+      if (k === "clip_seconds") v = Math.min(5, Math.max(2, v));
       if (k === "videos_per_day") v = Math.min(4, Math.max(1, Math.floor(v)));
-    } else v = str(formData, k);
+    } else {
+      v = str(formData, k);
+      if (k === "voice" && !["kvinde", "mand"].includes(v)) continue;
+      if (k.startsWith("hf_") && k.endsWith("_space")) {
+        try {
+          const u = new URL(v);
+          if (u.protocol !== "https:" || !u.hostname.endsWith(".hf.space")) continue;
+          v = u.origin;
+        } catch {
+          continue;
+        }
+      }
+    }
     await setSetting(k, v);
   }
   await log("info", "settings", `Indstillinger opdateret: ${keys.join(", ")}`);
   done(str(formData, "back") || "/system", "Gemt");
 }
 
-// ---------- fal.ai ----------
-export async function refreshFalPrices(formData: FormData) {
+// ---------- Hugging Face (gratis AI) ----------
+export async function saveHfToken(formData: FormData) {
   await requireAdmin();
-  const r = await refreshPrices();
-  done(str(formData, "back") || "/fal", r.errors.length ? `Fejl: ${r.errors.join("; ")}` : `${r.updated} priser opdateret`);
+  const token = str(formData, "token");
+  if (!/^hf_[A-Za-z0-9]{20,}$/.test(token)) done("/ai", "Det ligner ikke et Hugging Face-token (starter med hf_)");
+  let msg = "";
+  try {
+    const acc = await whoami(token);
+    await setSetting("hf_token_enc", encrypt(token));
+    await setSetting("hf_quota_wait_until", null);
+    await log("info", "huggingface", `Hugging Face forbundet (${acc.name})`);
+    msg = acc.canPay
+      ? `Forbundet som ${acc.name} – men kontoen har en betalingsmetode, så generering er spærret for at sikre 0 kr.`
+      : `Forbundet som ${acc.name} – gratis konto ✓`;
+  } catch (e) {
+    msg = `Kunne ikke forbinde: ${errMsg(e)}`;
+  }
+  done("/ai", msg);
 }
 
-export async function runFreeAccessCheck(formData: FormData) {
+export async function removeHfToken() {
   await requireAdmin();
-  const ep = (await getSetting("fal_video_endpoint")) as string;
-  const d = await checkFreeAccess(ep);
-  done(str(formData, "back") || "/protection", `${d.label}`);
+  await setSetting("hf_token_enc", null);
+  await log("info", "huggingface", "Hugging Face-token fjernet");
+  done("/ai", "Hugging Face afbrudt");
 }
 
-export async function toggleEndpoint(formData: FormData) {
+export async function runHfCheck() {
   await requireAdmin();
-  const id = str(formData, "endpoint_id");
-  const enable = bool(formData, "enable");
-  await query("UPDATE fal_endpoints SET is_enabled=$2 WHERE endpoint_id=$1", [id, enable]);
-  await log("info", "fal", `Endpoint ${id} ${enable ? "aktiveret" : "deaktiveret"}`);
-  done("/fal");
+  const st = await checkHf();
+  done("/ai", `${st.label}${st.reasons.length ? ": " + st.reasons.join(" ") : ""}`);
 }
 
-export async function updateEndpointUnits(formData: FormData) {
+export async function makeReferenceImage() {
   await requireAdmin();
-  const units = Number(formData.get("expected_units"));
-  if (!(units > 0)) done("/fal", "Ugyldigt antal enheder");
-  await query("UPDATE fal_endpoints SET expected_units=$2 WHERE endpoint_id=$1", [str(formData, "endpoint_id"), units]);
-  done("/fal", "Gemt");
+  let msg = "Nyt billede lavet gratis og valgt som hovedbillede";
+  try {
+    await generateReferenceImage();
+  } catch (e) {
+    msg = `Kunne ikke lave billede: ${errMsg(e)}`;
+  }
+  done("/ai", msg);
 }
 
-export async function addEndpoint(formData: FormData) {
+export async function uploadReferenceImage(formData: FormData) {
   await requireAdmin();
-  const id = str(formData, "endpoint_id");
-  if (!/^[a-z0-9-]+\/[a-z0-9._/-]+$/i.test(id)) done("/fal", "Ugyldigt endpoint-id");
-  await query(
-    `INSERT INTO fal_endpoints (endpoint_id, purpose, label, expected_units) VALUES ($1,$2,$3,$4) ON CONFLICT (endpoint_id) DO NOTHING`,
-    [id, str(formData, "purpose") || "image-to-video", str(formData, "label") || id, Number(formData.get("expected_units")) || 5],
-  );
-  done("/fal", "Endpoint tilføjet (deaktiveret, pris ukendt indtil pristjek)");
+  const file = formData.get("file") as File | null;
+  if (!file || file.size === 0) done("/ai", "Vælg et billede");
+  if (file!.size > 8 * 1024 * 1024) done("/ai", "Billedet er for stort (maks 8 MB)");
+  let msg = "Billede uploadet og valgt som hovedbillede";
+  try {
+    const jpg = await toJpeg(new Uint8Array(await file!.arrayBuffer()));
+    const media = await saveMedia(jpg, { kind: "reference", mime: "image/jpeg" });
+    const p = await getActiveProfile();
+    await addReferenceImage(p.id, media.url, "Uploadet", true, media.id);
+  } catch (e) {
+    msg = `Upload fejlede: ${errMsg(e)}`;
+  }
+  done(str(formData, "back") || "/ai", msg);
 }
 
-export async function saveAttestation(formData: FormData) {
+export async function choosePrimaryReference(formData: FormData) {
   await requireAdmin();
-  const amount = Number(formData.get("amount_usd"));
-  if (!(amount > 0)) done("/protection", "Beløb skal være > 0");
-  if (!bool(formData, "confirm")) done("/protection", "Du skal bekræfte erklæringen");
-  const expires = str(formData, "expires_at");
-  await setSetting("fal_free_credit_attestation", {
-    amount_usd: amount,
-    expires_at: expires ? new Date(expires).toISOString() : null,
-    note: str(formData, "note").slice(0, 300),
-    attested_at: new Date().toISOString(),
-  });
-  await log("warn", "free-usage-guard", `Gratis credits registreret manuelt: ${amount} USD`, { expires });
-  done("/protection", "Registrering gemt");
+  await setPrimaryReference(Number(formData.get("id")));
+  done(str(formData, "back") || "/ai", "Hovedbillede valgt");
 }
 
-export async function clearAttestation() {
+/** Laver en komplet testvideo nu (manuskript → stemme → AI-klip → samling) for det bedste produkt. */
+export async function makeTestVideo(formData: FormData) {
   await requireAdmin();
-  await setSetting("fal_free_credit_attestation", null);
-  await log("info", "free-usage-guard", "Registrering af gratis credits fjernet");
-  done("/protection", "Registrering fjernet");
+  let msg = "";
+  let id = 0;
+  try {
+    const pid = Number(formData.get("product_id")) || (await one<any>(
+      `SELECT p.id FROM products p JOIN affiliate_programs ap ON ap.id=p.program_id AND ap.is_approved AND ap.is_active
+       WHERE NOT p.is_excluded AND p.in_stock IS NOT FALSE ORDER BY p.score DESC NULLS LAST LIMIT 1`,
+    ))?.id;
+    if (!pid) throw new Error("Ingen produkter endnu – importér fra Partner-Ads først");
+    id = await createProjectForProduct(Number(pid));
+    const r = await runJobs({ types: ["content.script", "content.voice", "video.generate", "video.compose"], budgetMs: 285_000, maxJobs: 6 });
+    const vp = await one<any>("SELECT status, stage, error FROM video_projects WHERE id=$1", [id]);
+    msg = vp?.stage === "READY"
+      ? "Testvideo færdig – se den i Video Library"
+      : `Status: ${vp?.status ?? "?"} (${vp?.stage ?? ""}) ${vp?.error ?? ""} – ${r.processed.map((p) => `${p.type}=${p.outcome}`).join(", ")}`;
+  } catch (e) {
+    msg = `Fejl: ${errMsg(e)}`;
+  }
+  done("/ai", msg);
 }
 
 // ---------- Influencer ----------
@@ -196,7 +236,7 @@ export async function addReference(formData: FormData) {
   const url = str(formData, "url");
   if (!/^https:\/\//.test(url)) done("/influencer", "URL skal være https");
   const p = await getActiveProfile();
-  await addReferenceImage(p.id, url, str(formData, "description") || null, bool(formData, "primary"));
+  await addReferenceImage(p.id, url, str(formData, "description") || null, bool(formData, "primary"), null);
   done("/influencer", "Referencebillede tilføjet");
 }
 
@@ -275,11 +315,14 @@ export async function requestGeneration(formData: FormData) {
   const id = Number(formData.get("project_id"));
   await query(
     `UPDATE jobs SET status='PENDING', run_at=now(), error=NULL, finished_at=NULL
-     WHERE type='video.generate' AND video_project_id=$1 AND status IN ('WAITING_FOR_FREE_GENERATION','BLOCKED')`,
+     WHERE type IN ('content.voice','video.generate','video.compose') AND video_project_id=$1 AND status IN ('WAITING_FOR_FREE_GENERATION','BLOCKED','FAILED')`,
     [id],
   );
-  await enqueue("video.generate", { projectId: id }, { idempotencyKey: `gen-manual:${id}:${new Date().toISOString().slice(0, 13)}`, videoProjectId: id, maxAttempts: 1 });
-  const r = await runJobs({ types: ["video.generate"], budgetMs: 30_000, maxJobs: 2 });
+  const hasVoice = await one<any>("SELECT 1 FROM video_assets WHERE video_project_id=$1 AND kind='audio'", [id]);
+  const key = `manual:${id}:${new Date().toISOString().slice(0, 13)}`;
+  if (!hasVoice) await enqueue("content.voice", { projectId: id }, { idempotencyKey: `voice-${key}`, videoProjectId: id, maxAttempts: 2 });
+  else await enqueue("video.generate", { projectId: id }, { idempotencyKey: `gen-${key}`, videoProjectId: id, maxAttempts: 2 });
+  const r = await runJobs({ types: ["content.voice", "video.generate", "video.compose"], budgetMs: 285_000, maxJobs: 4 });
   done("/studio", r.processed.map((p) => p.outcome).join(", ") || "Intet at køre");
 }
 

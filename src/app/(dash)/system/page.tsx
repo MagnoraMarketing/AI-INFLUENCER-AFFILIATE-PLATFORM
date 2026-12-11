@@ -41,16 +41,8 @@ export default async function System({ searchParams }: { searchParams: Promise<{
           </div>
         </Card>
       </div>
-      <Card title="Voiceover og indhold">
-        <form action={saveSettings} className="grid g4">
-          <input type="hidden" name="_keys" value="tts_enabled,tts_voice_id,tts_model_id,videos_per_day" />
-          <input type="hidden" name="back" value="/system" />
-          <div><label className="row"><input type="checkbox" name="tts_enabled" defaultChecked={s.tts_enabled} /> ElevenLabs (kun gratis-tier)</label></div>
-          <div><label>Stemme-ID</label><input name="tts_voice_id" defaultValue={s.tts_voice_id} /></div>
-          <div><label>Model</label><input name="tts_model_id" defaultValue={s.tts_model_id} /></div>
-          <div><label>Videoer pr. dag</label><input name="videos_per_day" type="number" min={1} max={4} defaultValue={s.videos_per_day} /></div>
-          <div><button className="primary">Gem</button></div>
-        </form>
+      <Card title="Video og AI">
+        <p className="small">Stemme, antal videoer og Hugging Face indstilles under <a href="/ai">Video &amp; AI</a>.</p>
       </Card>
       <Card title="Jobs" right={<span className="small">{counts.map((c) => <span key={c.status} style={{ marginLeft: 6 }}><Badge s={c.status} /> {c.c}</span>)}</span>}>
         <form className="row" style={{ marginBottom: 8 }}>

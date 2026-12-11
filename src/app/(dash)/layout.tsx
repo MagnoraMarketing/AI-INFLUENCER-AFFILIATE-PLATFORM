@@ -4,6 +4,8 @@ import { dbReady, row } from "@/lib/safe";
 import { configStatus } from "@/lib/env";
 
 export const dynamic = "force-dynamic";
+// AI-generering og videosamling kan tage op til et par minutter.
+export const maxDuration = 300;
 
 export default async function DashLayout({ children }: { children: ReactNode }) {
   const db = await dbReady();

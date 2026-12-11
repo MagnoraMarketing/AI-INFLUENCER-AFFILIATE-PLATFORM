@@ -17,7 +17,7 @@ export const DEFAULT_PERSONA = {
     language: "da-DK",
     tone: "varm, venlig, rolig og ærlig",
     pace: "naturligt taletempo, korte sætninger",
-    provider: "elevenlabs",
+    provider: "huggingface-chatterbox",
   },
   personality:
     "Jordnær, nysgerrig og ærlig. Elsker gode fund til hverdagen, men overdriver aldrig. Siger tydeligt hvad hun ved, og hvad hun ikke ved.",

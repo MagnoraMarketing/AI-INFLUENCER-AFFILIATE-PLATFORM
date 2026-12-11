@@ -5,9 +5,9 @@ import { formatCph } from "@/lib/time";
 export default async function Library() {
   const vids = await rows<any>(
     `SELECT DISTINCT ON (vp.id) vp.id, vp.title, vp.status, vp.stage, vp.created_at, a.url, a.kind, a.source, p.name, t.share_url, t.view_count
-     FROM video_projects vp JOIN video_assets a ON a.video_project_id=vp.id AND a.kind IN ('final','video')
+     FROM video_projects vp JOIN video_assets a ON a.video_project_id=vp.id AND a.kind = 'final'
      LEFT JOIN products p ON p.id=vp.product_id LEFT JOIN tiktok_posts t ON t.video_project_id=vp.id
-     ORDER BY vp.id DESC, (a.kind='final') DESC, a.id DESC LIMIT 60`,
+     ORDER BY vp.id DESC, a.id DESC LIMIT 60`,
   );
   return (
     <Page title="Video Library" sub="Alle producerede videoer">
@@ -22,7 +22,7 @@ export default async function Library() {
           </div>
         ))}
       </div>
-      {!vids.length ? <Card><p className="muted">Ingen videoer endnu. Videoer genereres kun med verificeret gratis fal.ai-adgang.</p></Card> : null}
+      {!vids.length ? <Card><p className="muted">Ingen videoer endnu. Lav den første under <a href="/ai">Video &amp; AI</a>.</p></Card> : null}
     </Page>
   );
 }

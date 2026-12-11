@@ -48,3 +48,19 @@ video { max-width: 100%; border-radius: 8px; background: #000; }
 .thumb { width: 44px; height: 44px; object-fit: cover; border-radius: 6px; background: var(--border); }
 .kv { display: grid; grid-template-columns: 200px 1fr; gap: 4px 12px; } .kv div:nth-child(odd) { color: var(--muted); }
 label.row { flex-wrap: nowrap; align-items: flex-start; color: var(--text); font-size: 13px; } label.row input { margin-top: 3px; }
+
+/* Referencebilleder */
+.refgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 10px; }
+.refcard { border: 1px solid var(--border, #e5e7eb); border-radius: 10px; padding: 6px; background: #fff; }
+.refcard.primary { border-color: #3b5bdb; box-shadow: 0 0 0 2px #3b5bdb33; }
+.refcard img { width: 100%; aspect-ratio: 9 / 16; object-fit: cover; border-radius: 6px; display: block; margin-bottom: 6px; }
+/* Trin-kort på Video & AI */
+.steps { display: grid; gap: 14px; }
+.step { display: flex; gap: 14px; align-items: flex-start; }
+.stepnum { flex: 0 0 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; background: #eef2ff; color: #3b5bdb; }
+.stepnum.ok { background: #e6f7ec; color: #1f8a4c; }
+.stepbody { flex: 1; }
+.big { font-size: 15px; }
+.switch { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+.switch input { width: 20px; height: 20px; }
+.preview video { width: 100%; max-width: 260px; border-radius: 10px; background: #000; }

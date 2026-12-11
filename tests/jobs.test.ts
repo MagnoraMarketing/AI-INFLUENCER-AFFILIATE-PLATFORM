@@ -65,7 +65,7 @@ describe("Vercel job engine (Postgres)", () => {
   it("migreringer: tabeller og godkendte programmer findes", async () => {
     const tables = await query<any>("SELECT table_name FROM information_schema.tables WHERE table_schema='public'");
     const names = tables.map((t) => t.table_name);
-    for (const t of ["users","influencer_profiles","influencer_assets","products","affiliate_programs","affiliate_links","video_projects","video_scripts","video_generations","video_assets","publishing_schedule","publishing_jobs","tiktok_accounts","tiktok_posts","affiliate_clicks","affiliate_conversions","affiliate_commissions","fal_endpoints","fal_usage_logs","free_credit_snapshots","system_settings","system_logs","jobs"]) {
+    for (const t of ["users","influencer_profiles","influencer_assets","products","affiliate_programs","affiliate_links","video_projects","video_scripts","video_generations","video_assets","publishing_schedule","publishing_jobs","tiktok_accounts","tiktok_posts","affiliate_clicks","affiliate_conversions","affiliate_commissions","generation_logs","media_files","media_chunks","system_settings","system_logs","jobs"]) {
       expect(names).toContain(t);
     }
     const progs = await query<any>("SELECT merchant FROM affiliate_programs WHERE is_approved");

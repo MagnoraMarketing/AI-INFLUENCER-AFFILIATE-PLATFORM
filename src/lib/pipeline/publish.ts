@@ -1,4 +1,5 @@
 import { query, one } from "../db";
+import { fetchBytes } from "../media/store";
 import { getSettings } from "../settings";
 import { env } from "../env";
 import { activeAccount, getAccessToken } from "../tiktok/accounts";
@@ -78,9 +79,7 @@ async function publishOne(job: any) {
     [job.video_project_id],
   );
   if (!final) throw new Error("Ingen færdig video");
-  const res = await fetch(final.url, { signal: AbortSignal.timeout(60_000) });
-  if (!res.ok) throw new Error(`Kunne ikke hente video (${res.status})`);
-  const data = new Uint8Array(await res.arrayBuffer());
+  const data = (await fetchBytes(final.url)).bytes;
   const init = await initDirectPostFileUpload(
     token,
     {
@@ -126,6 +125,11 @@ export async function checkPublishStatuses() {
           [job.id, job.video_project_id, job.tiktok_account_id, videoId, job.publish_id],
         );
         await query(`UPDATE video_projects SET stage='PUBLISHED', status='COMPLETED', updated_at=now() WHERE id=$1`, [job.video_project_id]);
+        // Spar databaseplads: store mediefiler slettes 7 dage efter bekræftet publicering (thumbnail beholdes)
+        await query(
+          `UPDATE media_files SET expires_at = now() + interval '7 days' WHERE video_project_id=$1 AND kind IN ('clip','audio','final') AND expires_at IS NULL`,
+          [job.video_project_id],
+        );
         await log("info", "tiktok", `TikTok bekræftede publicering (job ${job.id})`);
       } else if (st.status === "FAILED") {
         await query(`UPDATE publishing_jobs SET status='FAILED', error=$2, finished_at=now() WHERE id=$1`, [job.id, `TikTok: ${st.fail_reason ?? "ukendt"}`]);

@@ -6,13 +6,15 @@ import { randomToken } from "../crypto";
 import { addDays, cphDate, cphToUtc } from "../time";
 import { getActiveProfile } from "./influencer";
 import { enqueue } from "../jobs/engine";
-import { checkTts, synthesize } from "../tts/elevenlabs";
-import { putObject, r2Configured } from "../storage/r2";
+import { hfVoice } from "../hf/service";
+import { concatAudio } from "../video/ffmpeg";
+import { saveMedia } from "../media/store";
 import { log } from "../logger";
 
 /** Opretter videoprojekter for dagens og morgendagens slots (idempotent via UNIQUE(product_id, slot_at) + jobnøgle). */
 export async function planUpcomingSlots(days = 2) {
   const s = await getSettings();
+  if (!s.auto_video) return { created: [], note: "Automatisk video er slået fra" };
   const slots = await query<{ slot_time: string }>("SELECT slot_time FROM publishing_schedule WHERE is_active ORDER BY slot_time");
   const profile = await getActiveProfile();
   const created: number[] = [];
@@ -28,7 +30,10 @@ export async function planUpcomingSlots(days = 2) {
         `SELECT p.* FROM products p JOIN affiliate_programs ap ON ap.id=p.program_id AND ap.is_approved AND ap.is_active
          WHERE NOT p.is_excluded AND COALESCE(p.score,0) > 0 AND p.in_stock IS NOT FALSE
            AND NOT EXISTS (SELECT 1 FROM video_projects vp WHERE vp.product_id=p.id AND vp.created_at > now() - interval '14 days')
-         ORDER BY p.score DESC NULLS LAST, p.id LIMIT 1`,
+         ORDER BY (EXISTS (SELECT 1 FROM video_projects vp2 JOIN products p2 ON p2.id=vp2.product_id
+                           WHERE p2.program_id=p.program_id AND vp2.slot_at::date = $1::date)) ASC,
+                  p.score DESC NULLS LAST, p.id LIMIT 1`,
+        [at.toISOString()],
       );
       if (!product) {
         await log("warn", "content", `Intet rangeret produkt til slot ${date} ${slot.slot_time}`);
@@ -119,31 +124,22 @@ export async function writeScript(projectId: number) {
   return { version, hook: script.hook };
 }
 
+/** Dansk voiceover via Hugging Face (gratis). Parkeres hvis gratis-vagten siger nej – genoptages automatisk. */
 export async function makeVoiceover(projectId: number) {
-  const s = await getSettings();
   const script = await one<any>("SELECT * FROM video_scripts WHERE video_project_id=$1 ORDER BY version DESC LIMIT 1", [projectId]);
   if (!script) throw new Error("Intet manuskript");
-  let result: any = { voice: "skipped" };
-  if (!s.tts_enabled) {
-    result = { voice: "disabled" };
-  } else {
-    const guard = await checkTts(script.full_text.length);
-    if (!guard.allowed) {
-      result = { voice: "blocked", reason: guard.reason };
-      await log("info", "tts", `Voiceover sprunget over for projekt ${projectId}: ${guard.reason}. Manuskript gemt uden lyd.`);
-    } else if (!r2Configured()) {
-      result = { voice: "blocked", reason: "R2 ikke konfigureret – lyd kan ikke gemmes" };
-    } else {
-      const audio = await synthesize(script.full_text, s.tts_voice_id, s.tts_model_id);
-      const put = await putObject(`projects/${projectId}/voice-v${script.version}.mp3`, audio, "audio/mpeg");
-      await query(
-        `INSERT INTO video_assets (video_project_id, kind, url, storage_key, mime_type, size_bytes, source) VALUES ($1,'audio',$2,$3,'audio/mpeg',$4,'elevenlabs-free')`,
-        [projectId, put.url, put.key, audio.byteLength],
-      );
-      result = { voice: "ok", url: put.url };
-    }
+  const existing = await one<any>("SELECT id FROM video_assets WHERE video_project_id=$1 AND kind='audio' AND source=$2", [projectId, `hf-tts:v${script.version}`]);
+  if (!existing) {
+    await query("UPDATE video_projects SET stage='VOICE', status='PROCESSING', updated_at=now() WHERE id=$1", [projectId]);
+    const parts = await hfVoice(script.full_text, projectId);
+    const audio = await concatAudio(parts);
+    const media = await saveMedia(audio.bytes, { kind: "audio", mime: "audio/mp4", projectId });
+    await query(
+      `INSERT INTO video_assets (video_project_id, kind, url, media_id, mime_type, size_bytes, duration_s, source) VALUES ($1,'audio',$2,$3,'audio/mp4',$4,$5,$6)`,
+      [projectId, media.url, media.id, media.size, audio.duration, `hf-tts:v${script.version}`],
+    );
   }
-  await query("UPDATE video_projects SET stage='VIDEO', updated_at=now() WHERE id=$1", [projectId]);
-  await enqueue("video.generate", { projectId }, { idempotencyKey: `gen:${projectId}:${script.version}`, videoProjectId: projectId, maxAttempts: 1 });
-  return result;
+  await query("UPDATE video_projects SET stage='VIDEO', status='PENDING', updated_at=now() WHERE id=$1", [projectId]);
+  await enqueue("video.generate", { projectId }, { idempotencyKey: `gen:${projectId}:${script.version}`, videoProjectId: projectId, maxAttempts: 2 });
+  return { voice: existing ? "exists" : "ok" };
 }

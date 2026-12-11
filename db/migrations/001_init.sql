@@ -160,30 +160,13 @@ CREATE TABLE IF NOT EXISTS video_scripts (
   UNIQUE (video_project_id, version)
 );
 
-CREATE TABLE IF NOT EXISTS fal_endpoints (
-  id bigserial PRIMARY KEY,
-  endpoint_id text NOT NULL UNIQUE,
-  purpose text NOT NULL, -- text-to-video | image-to-video | lipsync | text-to-image | avatar | compose | audio
-  label text,
-  is_enabled boolean NOT NULL DEFAULT false,
-  unit_price numeric(14,6),
-  unit text,
-  currency text,
-  expected_units numeric(12,4) NOT NULL DEFAULT 1,
-  price_checked_at timestamptz,
-  price_status text NOT NULL DEFAULT 'UNKNOWN', -- KNOWN | UNKNOWN | ERROR
-  default_input jsonb NOT NULL DEFAULT '{}',
-  notes text,
-  created_at timestamptz NOT NULL DEFAULT now()
-);
-
 CREATE TABLE IF NOT EXISTS video_generations (
   id bigserial PRIMARY KEY,
   video_project_id bigint NOT NULL REFERENCES video_projects(id) ON DELETE CASCADE,
   endpoint_id text NOT NULL,
   status job_status NOT NULL DEFAULT 'PENDING',
   idempotency_key text NOT NULL UNIQUE,
-  fal_request_id text UNIQUE,
+  provider_ref text UNIQUE,
   webhook_token text,
   input jsonb,
   output jsonb,
@@ -317,34 +300,21 @@ CREATE TABLE IF NOT EXISTS affiliate_commissions (
   created_at timestamptz NOT NULL DEFAULT now()
 );
 
-CREATE TABLE IF NOT EXISTS fal_usage_logs (
+CREATE TABLE IF NOT EXISTS generation_logs (
   id bigserial PRIMARY KEY,
-  endpoint_id text,
+  provider text NOT NULL DEFAULT 'huggingface',
+  model text,
   video_generation_id bigint REFERENCES video_generations(id) ON DELETE SET NULL,
-  action text NOT NULL, -- PRICE_CHECK | BALANCE_CHECK | GUARD_ALLOW | GUARD_BLOCK | SUBMIT | RESULT | ERROR
+  video_project_id bigint,
+  action text NOT NULL, -- CHECK | ALLOW | BLOCK | SUBMIT | RESULT | QUOTA | ERROR
   allowed boolean,
   reason text,
-  estimated_cost_usd numeric(12,4),
-  balance_before numeric(14,4),
+  cost_dkk numeric(12,2) NOT NULL DEFAULT 0,
+  seconds numeric(10,2),
   details jsonb,
   created_at timestamptz NOT NULL DEFAULT now()
 );
-CREATE INDEX IF NOT EXISTS fal_usage_logs_created_idx ON fal_usage_logs (created_at DESC);
-
-CREATE TABLE IF NOT EXISTS free_credit_snapshots (
-  id bigserial PRIMARY KEY,
-  source text NOT NULL, -- api | manual_attestation
-  api_balance numeric(14,4),
-  currency text,
-  attested_free_total numeric(14,4),
-  attested_free_expires_at timestamptz,
-  free_spent_ledger numeric(14,4),
-  free_remaining numeric(14,4),
-  free_access text NOT NULL, -- YES | NO | UNKNOWN
-  reason text,
-  raw jsonb,
-  created_at timestamptz NOT NULL DEFAULT now()
-);
+CREATE INDEX IF NOT EXISTS generation_logs_created_idx ON generation_logs (created_at DESC);
 
 CREATE TABLE IF NOT EXISTS system_settings (
   key text PRIMARY KEY,

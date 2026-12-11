@@ -1,4 +1,5 @@
-import { Page, Stat, Card, Badge, num, dkk, usd } from "@/components/ui";
+import { Page, Stat, Card, Badge, num, dkk } from "@/components/ui";
+import { checkHf, type HfStatus } from "@/lib/hf/service";
 import { row, rows } from "@/lib/safe";
 import { configStatus } from "@/lib/env";
 import { formatCph } from "@/lib/time";
@@ -17,14 +18,11 @@ export default async function Overview({ searchParams }: { searchParams: Promise
     (SELECT COALESCE(sum(amount),0) FROM affiliate_commissions WHERE is_actual) AS commission,
     (SELECT count(*) FROM jobs WHERE status='FAILED' AND created_at > now() - interval '24 hours') AS failed24,
     (SELECT count(*) FROM video_projects WHERE status='WAITING_FOR_FREE_GENERATION') AS waiting`);
-  const snap = await row<any>("SELECT * FROM free_credit_snapshots ORDER BY created_at DESC LIMIT 1");
-  const ep = await row<any>(`SELECT e.* FROM fal_endpoints e WHERE e.endpoint_id = COALESCE((SELECT value#>>'{}' FROM system_settings WHERE key='fal_video_endpoint'), 'fal-ai/kling-video/v2.1/standard/image-to-video')`);
+  let hf: HfStatus | null = null;
+  try { hf = await checkHf(); } catch {}
   const stop = await row<any>("SELECT value FROM system_settings WHERE key='emergency_stop'");
   const lastCron = await row<any>("SELECT created_at, message FROM system_logs WHERE source='cron' ORDER BY created_at DESC LIMIT 1");
   const cfg = configStatus();
-  const est = ep?.unit_price != null ? Number(ep.unit_price) * Number(ep.expected_units) : null;
-  const freeLeft = snap?.free_remaining != null ? Number(snap.free_remaining) : null;
-  const gensLeft = freeLeft != null && est ? Math.floor(freeLeft / est) : null;
   const upcoming = await rows<any>(
     `SELECT vp.id, vp.slot_at, vp.status, vp.stage, p.name FROM video_projects vp LEFT JOIN products p ON p.id=vp.product_id
      WHERE vp.slot_at > now() - interval '1 hour' ORDER BY vp.slot_at LIMIT 6`,
@@ -40,9 +38,9 @@ export default async function Overview({ searchParams }: { searchParams: Promise
         <Stat label="Samlede salg" value={num(c?.sales ?? 0)} hint="faktiske, importeret" />
         <Stat label="Samlet kommission" value={dkk(c?.commission ?? 0)} hint="faktisk" />
         <Stat
-          label="Gratis fal.ai-saldo"
-          value={freeLeft != null ? usd(freeLeft, 2) : "Ikke verificerbar"}
-          hint={gensLeft != null ? `≈ ${gensLeft} gratis genereringer tilbage` : snap ? <Badge s={snap.free_access} /> : "Intet tjek endnu"}
+          label="Gratis AI i dag"
+          value={hf ? `${Math.max(0, hf.maxRuns - hf.runsLast24h)} kald tilbage` : "Ukendt"}
+          hint={hf ? <a href="/ai">{hf.label}</a> : <a href="/ai">Forbind Hugging Face</a>}
         />
       </div>
       <div className="grid g2">
@@ -50,11 +48,10 @@ export default async function Overview({ searchParams }: { searchParams: Promise
           <div className="kv">
             <div>Nødstop</div><div>{stop?.value === true ? <Badge s="BLOCKED" /> : <Badge s="OK" />}</div>
             <div>Database</div><div><Badge s={cfg.database ? "OK" : "NO"} /></div>
-            <div>fal.ai-nøgle</div><div><Badge s={cfg.fal ? "OK" : "NO"} /></div>
-            <div>Gratis adgang</div><div>{snap ? <><Badge s={snap.free_access} /> <span className="small muted">{formatCph(snap.created_at)}</span></> : <Badge s="UNKNOWN" />}</div>
+            <div>Hugging Face</div><div>{hf?.connected ? <Badge s="OK" /> : <a href="/ai"><Badge s="NO" /></a>}</div>
+            <div>Gratis generering</div><div><Badge s={hf?.allowed ? "OK" : "BLOCKED"} /> <span className="small muted">{hf?.label ?? ""}</span></div>
             <div>Partner-Ads</div><div><Badge s={cfg.partnerAdsKey ? "OK" : "NO"} /></div>
             <div>TikTok-app</div><div><Badge s={cfg.tiktok ? "OK" : "NO"} /></div>
-            <div>R2-lagring</div><div><Badge s={cfg.r2 ? "OK" : "UNKNOWN"} /></div>
             <div>Fejlede jobs (24 t)</div><div>{num(c?.failed24 ?? 0)}</div>
             <div>Venter på gratis generering</div><div>{num(c?.waiting ?? 0)}</div>
             <div>Seneste cron</div><div className="small">{lastCron ? `${formatCph(lastCron.created_at)} – ${lastCron.message}` : "–"}</div>

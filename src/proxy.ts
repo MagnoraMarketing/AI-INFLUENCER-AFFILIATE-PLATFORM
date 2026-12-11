@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 
-const PUBLIC = [/^\/login$/, /^\/api\/auth\//, /^\/api\/cron\//, /^\/api\/webhooks\//, /^\/api\/tiktok\/callback$/, /^\/go\//, /^\/api\/health$/, /^\/privacy$/, /^\/terms$/];
+const PUBLIC = [/^\/login$/, /^\/api\/auth\//, /^\/api\/cron\//, /^\/api\/media\/\d+$/, /^\/api\/tiktok\/callback$/, /^\/go\//, /^\/api\/health$/, /^\/privacy$/, /^\/terms$/];
 
 function b64url(buf: ArrayBuffer) {
   let s = "";
