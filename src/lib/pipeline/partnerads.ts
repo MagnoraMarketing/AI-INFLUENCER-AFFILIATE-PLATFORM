@@ -1,7 +1,8 @@
 import { query, one } from "../db";
 import { env } from "../env";
 import { log, errMsg } from "../logger";
-import { getSettings } from "../settings";
+import { getSettings, setSetting } from "../settings";
+import { partnerIdFrom } from "../partnerads/links";
 import { fetchPartnerAds } from "../partnerads/xml";
 import { parseFeed } from "../partnerads/feed";
 import { fetchPrograms } from "../partnerads/programs";
@@ -31,10 +32,10 @@ export async function syncPrograms() {
   return { updated, networkPrograms: programs.length };
 }
 
-function feedUrlFor(program: any, partnerId: string): string | null {
-  if (program.feed_url) return program.feed_url;
-  if (!partnerId || !program.has_feed) return null;
-  return `https://www.partner-ads.com/dk/feed_udlaes.php?partnerid=${encodeURIComponent(partnerId)}&programid=${encodeURIComponent(program.external_program_id)}`;
+// Partner-Ads' feed kræver partnerid, bannerid OG feedid (verificeret: uden feedid svarer de
+// "Fejl: feedid mangler"), så feed-URL'en skal kopieres fra panelet (Værktøjer → Produktfeeds).
+function feedUrlFor(program: any): string | null {
+  return program.feed_url || null;
 }
 
 /** Importerer produktfeed for ét godkendt program. Dubletter undgås via (merchant, external_id). */
@@ -43,9 +44,12 @@ export async function importFeed(programId: number) {
   const program = await one<any>("SELECT * FROM affiliate_programs WHERE id=$1", [programId]);
   if (!program) throw new Error("Program findes ikke");
   if (!program.is_approved) throw new Error(`Program ${program.merchant} er ikke godkendt – import afvist`);
-  const url = feedUrlFor(program, s.partnerads_partner_id);
+  const url = feedUrlFor(program);
+  // Lær partner-ID'et fra feed-URL'en, hvis det ikke er sat endnu.
+  const pid = url ? partnerIdFrom(url) : null;
+  if (pid && !s.partnerads_partner_id) await setSetting("partnerads_partner_id", pid);
   if (!url) {
-    await query(`UPDATE affiliate_programs SET last_import_status=$2 WHERE id=$1`, [programId, "Mangler feed-URL / Partner-ID"]);
+    await query(`UPDATE affiliate_programs SET last_import_status=$2 WHERE id=$1`, [programId, "Mangler feed-URL – kopiér den fra Partner-Ads → Værktøjer → Produktfeeds"]);
     return { imported: 0, skipped: "no-feed-url" };
   }
   const started = new Date();

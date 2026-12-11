@@ -31,8 +31,8 @@ export default async function PartnerAds({ searchParams }: { searchParams: Promi
           <form action={saveSettings}>
             <input type="hidden" name="_keys" value="partnerads_partner_id,partnerads_subid_param,partnerads_report_url,default_commission_percent" />
             <input type="hidden" name="back" value="/partner-ads" />
-            <label>Partner-ID (bruges til produktfeeds)</label>
-            <input name="partnerads_partner_id" defaultValue={s.partnerads_partner_id} placeholder="fx 12345" />
+            <label>Partner-ID (tal – eller indsæt bare et affiliate-link fra Partner-Ads)</label>
+            <input name="partnerads_partner_id" defaultValue={s.partnerads_partner_id} placeholder="fx 52168 eller https://www.partner-ads.com/dk/klikbanner.php?partnerid=…" />
             <label>Sub-ID-parameter</label>
             <input name="partnerads_subid_param" defaultValue={s.partnerads_subid_param} />
             <label>Salgsrapport-URL (XML, valgfri – {"{key}"} erstattes med nøglen)</label>
@@ -59,7 +59,7 @@ export default async function PartnerAds({ searchParams }: { searchParams: Promi
                   <form action={saveProgram}>
                     <input type="hidden" name="id" value={p.id} />
                     <input name="feed_url" defaultValue={p.feed_url ?? ""} placeholder="Feed-URL (https) fra Partner-Ads" />
-                    <input name="deeplink_template" defaultValue={p.deeplink_template ?? ""} placeholder="Tekstlink med {url}" style={{ marginTop: 4 }} />
+                    <input name="deeplink_template" defaultValue={p.deeplink_template ?? ""} placeholder="Indsæt affiliate-link fra Partner-Ads" style={{ marginTop: 4 }} />
                     <label className="row small"><input type="checkbox" name="is_active" defaultChecked={p.is_active} /> Aktiv</label>
                     <button>Gem</button>
                   </form>
@@ -69,7 +69,7 @@ export default async function PartnerAds({ searchParams }: { searchParams: Promi
             ))}
           </tbody>
         </table>
-        <p className="small muted">Feed-URL: Partner-Ads → Værktøjer → Produktfeeds → vælg program → kopiér XML-linket. Deeplink-skabelon: et tekstlink fra programmet hvor destinationen er erstattet med {"{url}"}. Sub-ID (uid=v&lt;projekt&gt;) tilføjes automatisk, så klik og salg kan spores pr. video.</p>
+        <p className="small muted">Feed-URL: Partner-Ads → Værktøjer → Produktfeeds → vælg program → kopiér XML-linket. Affiliate-link: indsæt linket fra programmets side under "Reklameudvalg / Affiliatelinks" (begge formater virker) – det omdannes automatisk til et produkt-deeplink, og dit Partner-ID gemmes første gang. Sub-ID (uid=v&lt;projekt&gt;) tilføjes automatisk, så klik og salg kan spores pr. video.</p>
       </Card>
     </Page>
   );

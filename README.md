@@ -61,7 +61,7 @@ To videoer om dagen bruger ca. 4 GPU-kald (stemme + video pr. video), med to for
    - `PARTNERADS_KEY`
    - `TIKTOK_CLIENT_KEY`, `TIKTOK_CLIENT_SECRET`
 3. **Deploy.** `vercel-build` kører migreringerne automatisk. De kan også køres via System → *Kør migreringer*.
-4. **Partner-Ads:** Indtast dit Partner-ID og/eller feed-URL pr. program under *Partner-Ads Integration*. De 11 godkendte programmer er forudindlæst med dine satser, låst mod overskrivning. Lead-programmerne oprettes som serviceprodukter.
+4. **Partner-Ads:** Indsæt programmets affiliate-link (fra "Reklameudvalg / Affiliatelinks") og feed-URL (fra Værktøjer → Produktfeeds – kræver feedid) pr. program under *Partner-Ads Integration*. Dit Partner-ID læses automatisk fra linket. De 11 godkendte programmer er forudindlæst med dine satser, låst mod overskrivning. Lead-programmerne oprettes som serviceprodukter.
 5. **TikTok:** Opret en app på developers.tiktok.com med *Login Kit* og *Content Posting API* (Direct Post). Sæt redirect-URI til `APP_URL/api/tiktok/callback` og scopes til `user.info.basic, video.publish, video.upload, video.list`. Forbind kontoen under *TikTok Integration*. Uauditerede apps kan kun publicere `SELF_ONLY`.
 6. **Video & AI:** Opret en gratis Hugging Face-konto (uden kort), lav et *Read*-token og indsæt det. Klik *Lav billede gratis* og derefter *Lav testvideo nu*.
 

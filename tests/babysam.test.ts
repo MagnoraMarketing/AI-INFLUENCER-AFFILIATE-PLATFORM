@@ -1,16 +1,17 @@
 // End-to-end test af ét BabySam-produkt ud fra programmets Partner-Ads-data:
-// program 7013 "Babysam.dk", 9 % provision (låst), 28 dages cookie, produktfeed via feed_udlaes.php.
+// program 7013 "Babysam.dk", 9 % provision (låst), 28 dages cookie, produktfeed via feed_udlaes.php (partnerid+bannerid+feedid).
 // Feedet er et testudsnit i Partner-Ads' format (ISO-8859-1, danske tags) – intet netværkskald.
 import { describe, it, expect, beforeAll, vi } from "vitest";
 import { freshDb } from "./helpers";
 import { query, one } from "@/lib/db";
-import { setSetting } from "@/lib/settings";
+import { getSetting } from "@/lib/settings";
 import { importFeed, storeSales } from "@/lib/pipeline/partnerads";
 import { rankAllProducts } from "@/lib/pipeline/products";
 import { createProjectForProduct } from "@/lib/pipeline/content";
 import { runJobs } from "@/lib/jobs/runner";
 
 const PARTNER_ID = "99999"; // test-partner-ID
+const FEED_URL = `https://www.partner-ads.com/dk/feed_udlaes.php?partnerid=${PARTNER_ID}&bannerid=12345&feedid=678`;
 const PRODUCT_URL = "https://www.babysam.dk/barnevogne/test-barnevogn-3-i-1";
 
 const FEED = `<?xml version="1.0" encoding="iso-8859-1"?>
@@ -61,12 +62,19 @@ describe("BabySam via Partner-Ads (program 7013)", () => {
     expect(Number(p.commission_value)).toBe(9);
   });
 
-  it("importerer feedet fra Partner-Ads med partner-ID og program-ID", async () => {
-    await setSetting("partnerads_partner_id", PARTNER_ID);
+  it("springer over uden feed-URL (Partner-Ads kræver feedid fra panelet)", async () => {
     const p = await one<any>("SELECT id FROM affiliate_programs WHERE external_program_id='7013'");
+    expect(await importFeed(p.id)).toMatchObject({ imported: 0, skipped: "no-feed-url" });
+    expect(fetched).toHaveLength(0);
+  });
+
+  it("importerer feedet fra den indsatte feed-URL og lærer partner-ID'et", async () => {
+    const p = await one<any>("SELECT id FROM affiliate_programs WHERE external_program_id='7013'");
+    await query("UPDATE affiliate_programs SET feed_url=$2 WHERE id=$1", [p.id, FEED_URL]);
     const r = await importFeed(p.id);
     expect(r.imported).toBe(2);
-    expect(fetched[0]).toBe(`https://www.partner-ads.com/dk/feed_udlaes.php?partnerid=${PARTNER_ID}&programid=7013`);
+    expect(fetched[0]).toBe(FEED_URL);
+    expect(await getSetting("partnerads_partner_id")).toBe(PARTNER_ID);
 
     const vogn = await one<any>("SELECT * FROM products WHERE merchant='Babysam.dk' AND external_id='BS-TEST-1'");
     expect(vogn).toMatchObject({ name: "Barnevogn 3-i-1 – grå", category: "Barnevogne", brand: "Testmærke", ean: "5700000000017", in_stock: true, stock_quantity: 7 });
