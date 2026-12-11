@@ -43,13 +43,13 @@ export default async function Studio({ searchParams }: { searchParams: Promise<{
                   <div>Stadie</div><div>{vp.stage}</div>
                   <div>Tracking-link</div><div className="mono small">{vp.code ? `${appUrl()}/go/${vp.code}` : "–"}</div>
                   <div>Affiliate-mål</div><div className="mono small" style={{ wordBreak: "break-all" }}>{vp.target_url || "–"}</div>
-                  <div>Produktionsomkostning</div><div>{usd(vp.production_cost_usd)} (gratis credits)</div>
+                  <div>Produktionsomkostning</div><div>0 kr. (gratis Hugging Face)</div>
                 </div>
                 <div className="row" style={{ marginTop: 12 }}>
                   <form action={regenerateScript}><input type="hidden" name="project_id" value={vp.id} /><button>Nyt manuskript</button></form>
                   <form action={requestGeneration}><input type="hidden" name="project_id" value={vp.id} /><button className="primary">Start gratis generering</button></form>
                 </div>
-                <p className="small muted">Generering starter kun hvis Free Usage Protection verificerer gratis adgang. Ellers gemmes projektet som WAITING_FOR_FREE_GENERATION.</p>
+                <p className="small muted">Bruger kun den gratis Hugging Face-kvote. Er dagens kvote brugt, venter projektet (WAITING_FOR_FREE_GENERATION) til næste dag.</p>
               </Card>
               {script ? (
                 <Card title={`Manuskript v${script.version}`}>

@@ -2,6 +2,7 @@
 const SENSITIVE = /(key|secret|token|password|authorization|cookie|code_verifier|access|refresh)/i;
 const INLINE = [
   /fal_sk_[A-Za-z0-9:_-]+/g,
+  /hf_[A-Za-z0-9]{20,}/g,
   /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}:[0-9a-f]{32}\b/gi,
   /Bearer\s+[A-Za-z0-9._~+/=-]+/g,
   /Key\s+[A-Za-z0-9:._-]{16,}/g,

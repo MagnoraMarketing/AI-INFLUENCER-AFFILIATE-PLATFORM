@@ -1,8 +1,7 @@
 import { Page, Card } from "@/components/ui";
 import { rows } from "@/lib/safe";
 import { getActiveProfile } from "@/lib/pipeline/influencer";
-import { saveProfile, addReference, deleteAsset } from "../../actions";
-import { buildVideoPrompt } from "@/lib/content/script";
+import { saveProfile, deleteAsset, makeReferenceImage, uploadReferenceImage, choosePrimaryReference } from "../../actions";
 import { DEFAULT_PERSONA } from "@/lib/content/persona";
 
 export default async function Influencer({ searchParams }: { searchParams: Promise<{ msg?: string }> }) {
@@ -41,33 +40,33 @@ export default async function Influencer({ searchParams }: { searchParams: Promi
           </form>
         </Card>
         <div>
-          <Card title="Referencebilleder">
-            <p className="small muted">Image-to-video kræver et primært referencebillede (fotorealistisk portræt, 9:16). Brug fx et billede genereret med FLUX PuLID eller et licenseret billede. Samme billede bruges i alle videoer = fast ansigt.</p>
-            {assets.map((a) => (
-              <div key={a.id} className="row" style={{ marginBottom: 8 }}>
-                <img src={a.url} alt="" className="thumb" style={{ width: 64, height: 96 }} />
-                <div style={{ flex: 1 }}>
-                  <div className="small">{a.is_primary ? <b>Primær</b> : null} {a.description}</div>
-                  <div className="small mono muted" style={{ wordBreak: "break-all" }}>{a.url.slice(0, 80)}</div>
+          <Card title="Billede af influenceren">
+            <p className="small muted">Hovedbilledet bruges i alle videoer, så ansigtet er det samme hver gang.</p>
+            <div className="refgrid">
+              {assets.map((a) => (
+                <div key={a.id} className={`refcard${a.is_primary ? " primary" : ""}`}>
+                  <img src={a.url} alt="" />
+                  <div className="row small" style={{ justifyContent: "space-between" }}>
+                    {a.is_primary ? <b>✓ Hovedbillede</b> : (
+                      <form action={choosePrimaryReference}><input type="hidden" name="id" value={a.id} /><input type="hidden" name="back" value="/influencer" /><button>Brug</button></form>
+                    )}
+                    <form action={deleteAsset}><input type="hidden" name="id" value={a.id} /><button>Slet</button></form>
+                  </div>
                 </div>
-                <form action={deleteAsset}><input type="hidden" name="id" value={a.id} /><button>Slet</button></form>
-              </div>
-            ))}
-            <form action={addReference}>
-              <label htmlFor="url">Billed-URL (https)</label>
-              <input id="url" name="url" required placeholder="https://…" />
-              <label htmlFor="description">Beskrivelse</label>
-              <input id="description" name="description" />
-              <label className="row"><input type="checkbox" name="primary" defaultChecked /> Primært referencebillede</label>
-              <div style={{ marginTop: 8 }}><button>Tilføj</button></div>
+              ))}
+            </div>
+            {!assets.length ? <p className="alert a-warn small">Intet billede endnu – lav et gratis med knappen herunder.</p> : null}
+            <div className="row" style={{ marginTop: 10 }}>
+              <form action={makeReferenceImage}><button className="primary">✨ Lav nyt billede gratis</button></form>
+            </div>
+            <form action={uploadReferenceImage} style={{ marginTop: 10 }}>
+              <input type="hidden" name="back" value="/influencer" />
+              <label htmlFor="file">…eller upload dit eget (portræt, lodret)</label>
+              <div className="row"><input id="file" name="file" type="file" accept="image/*" required /><button>Upload</button></div>
             </form>
           </Card>
-          <Card title="Stemmeprofil">
-            <pre>{JSON.stringify(p.voice_profile, null, 2)}</pre>
-            <p className="small muted">Stemme-ID og model sættes under System → Indstillinger. Kun ElevenLabs gratis-tier bruges.</p>
-          </Card>
-          <Card title="Eksempel på videoprompt">
-            <pre>{buildVideoPrompt(p, { product: "et produkt", scene: "i en lys skandinavisk stue", camera: "selfie-vinkel", style: "hverdagsscene" })}</pre>
+          <Card title="Stemme">
+            <p className="small">Dansk AI-stemme (gratis via Hugging Face). Vælg kvinde/mand under <a href="/ai">Video &amp; AI</a>.</p>
           </Card>
         </div>
       </div>

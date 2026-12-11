@@ -1,3 +1,4 @@
+import { query } from "../db";
 import { claimNext, complete, fail, park, recoverStale, Job } from "./engine";
 import { handlers } from "./handlers";
 import { ParkError } from "./errors";
@@ -5,8 +6,8 @@ import { log } from "../logger";
 import { getSetting } from "../settings";
 
 /**
- * Behandler jobs indtil tidsbudgettet er brugt. Holder aldrig processer åbne
- * mens fal.ai/TikTok arbejder – lange operationer splittes i flere jobs.
+ * Behandler jobs indtil tidsbudgettet er brugt. Tunge jobs (AI-generering, videosamling)
+ * startes kun hvis der er tid nok tilbage i funktionen – ellers tages de af næste kørsel.
  */
 export async function runJobs(opts: { types?: string[]; budgetMs?: number; maxJobs?: number } = {}) {
   const started = Date.now();
@@ -17,7 +18,10 @@ export async function runJobs(opts: { types?: string[]; budgetMs?: number; maxJo
   const processed: { id: number; type: string; outcome: string }[] = [];
 
   while (Date.now() - started < budget && processed.length < maxJobs) {
-    const job = await claimNext(opts.types ?? null);
+    const remaining = budget - (Date.now() - started);
+    const allowed = (opts.types ?? Object.keys(handlers)).filter((t) => (handlers[t]?.minMs ?? 0) <= remaining);
+    if (!allowed.length) break;
+    const job = await claimNext(allowed, 330);
     if (!job) break;
     const handler = handlers[job.type];
     if (!handler) {
@@ -37,6 +41,12 @@ export async function runJobs(opts: { types?: string[]; budgetMs?: number; maxJo
     } catch (e) {
       if (e instanceof ParkError) {
         await park(job, e.status, e.message);
+        if (job.video_project_id) {
+          await query(
+            "UPDATE video_projects SET status=$2, error=$3, updated_at=now() WHERE id=$1 AND status NOT IN ('COMPLETED')",
+            [job.video_project_id, e.status, e.message.slice(0, 500)],
+          ).catch(() => {});
+        }
         await log("info", `job:${job.type}`, `Job ${job.id} → ${e.status}: ${e.message}`);
         processed.push({ id: job.id, type: job.type, outcome: e.status });
       } else {

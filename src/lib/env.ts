@@ -25,15 +25,8 @@ export function configStatus() {
     adminPassword: !!env("ADMIN_PASSWORD"),
     appSecret: (env("APP_SECRET")?.length ?? 0) >= 32,
     cronSecret: !!env("CRON_SECRET"),
-    fal: !!env("FAL_KEY"),
+    huggingface: !!env("HF_TOKEN"),
     tiktok: !!env("TIKTOK_CLIENT_KEY") && !!env("TIKTOK_CLIENT_SECRET"),
     partnerAdsKey: !!env("PARTNERADS_KEY"),
-    r2:
-      !!env("R2_ACCOUNT_ID") &&
-      !!env("R2_ACCESS_KEY_ID") &&
-      !!env("R2_SECRET_ACCESS_KEY") &&
-      !!env("R2_BUCKET") &&
-      !!env("R2_PUBLIC_URL"),
-    elevenlabs: !!env("ELEVENLABS_API_KEY"),
   };
 }

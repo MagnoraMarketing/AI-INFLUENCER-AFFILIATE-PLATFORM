@@ -4,7 +4,7 @@ import { scheduleTask } from "@/lib/jobs/schedule";
 import { log, errMsg } from "@/lib/logger";
 
 export const dynamic = "force-dynamic";
-export const maxDuration = 60;
+export const maxDuration = 300;
 
 export async function GET(req: Request, ctx: { params: Promise<{ task: string }> }) {
   if (!isAuthorizedCron(req)) return NextResponse.json({ error: "Ikke autoriseret" }, { status: 401 });

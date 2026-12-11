@@ -4,29 +4,24 @@ import { query } from "./db";
 export const DEFAULT_SETTINGS = {
   /** Global nødstop – stopper alle genereringer og publiceringer. */
   emergency_stop: false,
-  /** fal.ai videogenerering må kun køre når gratis adgang er verificeret. */
-  fal_generation_enabled: false,
-  /** Valgt fal endpoint til video. */
-  fal_video_endpoint: "fal-ai/kling-video/v2.1/standard/image-to-video",
-  /** Valgfrit endpoint til at lægge voiceover på video (samme gratis-vagt). */
-  fal_compose_endpoint: "fal-ai/ffmpeg-api/merge-audio-video",
-  /** Manuel attestering af gratis (kampagne-)credits fra fal.ai. */
-  fal_free_credit_attestation: null as null | {
-    amount_usd: number;
-    expires_at: string | null;
-    note: string;
-    attested_at: string;
-  },
-  /** Brugeren har bekræftet at auto top-up er slået fra i fal.ai-dashboardet. */
-  fal_auto_topup_disabled_confirmed: false,
-  /** Maks antal gratis genereringer pr. døgn (sikkerhedsloft). */
-  fal_max_generations_per_day: 2,
-  /** Budgetspærre for betalt forbrug i USD. Skal være 0. */
+  /** Lav automatisk dagens videoer (to forskellige produkter pr. dag som standard). */
+  auto_video: true,
+  /** Hugging Face-token indtastet i dashboardet (krypteret). HF_TOKEN i Vercel har forrang. */
+  hf_token_enc: null as null | string,
+  /** Stemme til voiceover: "kvinde" eller "mand". */
+  voice: "kvinde",
+  /** Længde på AI-klippet i sekunder (højst 5). Kortere = mindre forbrug af den gratis kvote. */
+  clip_seconds: 5,
+  /** Sikkerhedsloft: maks antal GPU-kald pr. døgn (2 videoer ≈ 6 kald). */
+  hf_max_runs_per_day: 10,
+  /** Sat når Hugging Face melder kvoten opbrugt – jobs venter til dette tidspunkt. */
+  hf_quota_wait_until: null as null | string,
+  /** Avanceret: hvilke gratis Spaces der bruges. */
+  hf_video_space: "https://zerogpu-aoti-wan2-2-fp8da-aoti-faster.hf.space",
+  hf_tts_space: "https://resembleai-chatterbox-multilingual-tts.hf.space",
+  hf_image_space: "https://black-forest-labs-flux-1-dev.hf.space",
+  /** Budgetspærre for betalt forbrug. Skal være 0. */
   paid_budget_usd: 0,
-  /** ElevenLabs bruges kun hvis kontoen er på gratis-tier. */
-  tts_enabled: true,
-  tts_voice_id: "XrExE9yKIg1WjnnlVkGX",
-  tts_model_id: "eleven_multilingual_v2",
   /** TikTok */
   tiktok_app_audited: false,
   tiktok_default_privacy: "SELF_ONLY",

@@ -1,10 +1,10 @@
 const SECTIONS: [string, [string, string][]][] = [
-  ["Overblik", [["/", "Overview"], ["/influencer", "AI Influencer"]]],
+  ["Overblik", [["/", "Overview"], ["/ai", "Video & AI"], ["/influencer", "AI Influencer"]]],
   ["Produkter", [["/products", "Products"], ["/rankings", "Product Rankings"]]],
   ["Indhold", [["/studio", "Video Studio"], ["/library", "Video Library"], ["/calendar", "Publishing Calendar"]]],
   ["Resultater", [["/analytics", "TikTok Analytics"], ["/revenue", "Affiliate Revenue"]]],
-  ["Integrationer", [["/partner-ads", "Partner-Ads Integration"], ["/tiktok", "TikTok Integration"], ["/fal", "fal.ai Settings"]]],
-  ["Kontrol", [["/protection", "Free Usage Protection"], ["/costs", "Cost Management"], ["/system", "System Logs"]]],
+  ["Integrationer", [["/partner-ads", "Partner-Ads Integration"], ["/tiktok", "TikTok Integration"]]],
+  ["Kontrol", [["/costs", "Cost Management"], ["/system", "System Logs"]]],
 ];
 
 export function Nav() {

@@ -4,10 +4,11 @@ import { query } from "../db";
 import { importFeed, importPartnerAdsClicks, importSalesReport, syncPrograms } from "../pipeline/partnerads";
 import { rankAllProducts } from "../pipeline/products";
 import { makeVoiceover, planUpcomingSlots, writeScript } from "../pipeline/content";
-import { composeAndQueuePublish, finalizeGeneration, pollGenerations, startGeneration } from "../pipeline/video";
+import { composeAndQueuePublish, startGeneration } from "../pipeline/video";
 import { checkPublishStatuses, publishDue, refreshTikTokMetrics } from "../pipeline/publish";
-import { checkFreeAccess, refreshPrices } from "../fal/protection";
-import { getSettings } from "../settings";
+import { getSettings, setSetting } from "../settings";
+import { checkHf } from "../hf/service";
+import { purgeExpiredMedia } from "../media/store";
 
 export { ParkError };
 
@@ -16,6 +17,8 @@ export interface Handler {
   retryable?: boolean;
   /** Blokeres af nødstop (alt der kan koste penge eller publicere). */
   respectsEmergencyStop?: boolean;
+  /** Mindste resterende tid (ms) i funktionen før jobbet må startes. */
+  minMs?: number;
 }
 
 export const handlers: Record<string, Handler> = {
@@ -40,24 +43,29 @@ export const handlers: Record<string, Handler> = {
   "products.rank": { run: () => rankAllProducts() },
   "content.plan": { run: () => planUpcomingSlots(2) },
   "content.script": { run: (j) => writeScript(Number(j.payload.projectId)) },
-  "content.voice": { run: (j) => makeVoiceover(Number(j.payload.projectId)) },
-  "fal.check_free_access": {
+  "content.voice": { run: (j) => makeVoiceover(Number(j.payload.projectId)), retryable: true, respectsEmergencyStop: true, minMs: 90_000 },
+  /** Genoptager ventende jobs når den gratis kvote er tilbage. */
+  "hf.resume": {
     run: async () => {
-      const prices = await refreshPrices();
       const s = await getSettings();
-      const decision = await checkFreeAccess(s.fal_video_endpoint);
-      if (decision.allowed) {
-        // Gratis adgang verificeret: frigiv ventende genereringer (højst dagens loft håndhæves af vagten igen)
-        await query(`UPDATE jobs SET status='PENDING', run_at=now(), error=NULL, finished_at=NULL
-                     WHERE type='video.generate' AND status='WAITING_FOR_FREE_GENERATION'`);
+      if (s.hf_quota_wait_until && new Date(s.hf_quota_wait_until).getTime() <= Date.now()) await setSetting("hf_quota_wait_until", null);
+      const st = await checkHf();
+      if (st.allowed) {
+        // Gratis adgang OK igen (ny dag / token forbundet) → genoptag ventende og blokerede videoer.
+        const r = await query<{ video_project_id: number | null }>(
+          `UPDATE jobs SET status='PENDING', run_at=now(), error=NULL, finished_at=NULL, attempts=0
+           WHERE type IN ('content.voice','video.generate') AND status IN ('WAITING_FOR_FREE_GENERATION','BLOCKED')
+           RETURNING video_project_id`,
+        );
+        const ids = r.map((x) => x.video_project_id).filter(Boolean);
+        if (ids.length) await query("UPDATE video_projects SET status='PROCESSING', error=NULL, updated_at=now() WHERE id = ANY($1)", [ids]);
       }
-      return { prices, decision: { label: decision.label, freeAccess: decision.freeAccess } };
+      return { label: st.label, runsLast24h: st.runsLast24h };
     },
   },
-  "video.generate": { run: (j) => startGeneration(Number(j.payload.projectId), j.payload.endpointId), retryable: false, respectsEmergencyStop: true },
-  "video.finalize": { run: (j) => finalizeGeneration(Number(j.payload.generationId)) },
-  "video.poll": { run: () => pollGenerations() },
-  "video.compose": { run: (j) => composeAndQueuePublish(Number(j.payload.projectId)), respectsEmergencyStop: true },
+  "video.generate": { run: (j) => startGeneration(Number(j.payload.projectId)), retryable: true, respectsEmergencyStop: true, minMs: 200_000 },
+  "video.compose": { run: (j) => composeAndQueuePublish(Number(j.payload.projectId)), minMs: 120_000 },
+  "media.purge": { run: async () => ({ deleted: await purgeExpiredMedia() }) },
   "tiktok.publish_due": { run: () => publishDue(), respectsEmergencyStop: true },
   "tiktok.check_status": { run: () => checkPublishStatuses() },
   "tiktok.metrics": { run: () => refreshTikTokMetrics() },

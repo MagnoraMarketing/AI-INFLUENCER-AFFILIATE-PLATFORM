@@ -1,7 +1,12 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   poweredByHeader: false,
-  serverExternalPackages: ["@electric-sql/pglite"],
+  serverExternalPackages: ["@electric-sql/pglite", "@ffmpeg-installer/linux-x64"],
+  // ffmpeg-binær og skrifttype til undertekster skal med i serverless-funktionerne.
+  outputFileTracingIncludes: {
+    "/api/cron/[task]": ["./node_modules/@ffmpeg-installer/linux-x64/**", "./assets/fonts/**"],
+    "/*": ["./node_modules/@ffmpeg-installer/linux-x64/**", "./assets/fonts/**"],
+  },
   async headers() {
     return [
       {
