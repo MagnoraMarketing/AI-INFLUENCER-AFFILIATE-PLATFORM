@@ -2,7 +2,7 @@
 // Binæren kommer fra npm-pakken @ffmpeg-installer/linux-x64 (statisk build med x264, libass, freetype).
 import { execFile } from "node:child_process";
 import fs from "node:fs/promises";
-import { existsSync } from "node:fs";
+import { existsSync, accessSync, copyFileSync, chmodSync, constants as fsConstants } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
@@ -11,7 +11,21 @@ export function ffmpegPath(): string {
     process.env.FFMPEG_PATH,
     path.join(process.cwd(), "node_modules", "@ffmpeg-installer", "linux-x64", "ffmpeg"),
   ].filter(Boolean) as string[];
-  for (const c of candidates) if (existsSync(c)) return c;
+  for (const c of candidates) {
+    if (!existsSync(c)) continue;
+    try {
+      accessSync(c, fsConstants.X_OK);
+      return c;
+    } catch {
+      // Uden eksekveringsret (fx skippet postinstall): kopiér til /tmp og chmod.
+      const tmp = path.join(os.tmpdir(), "ffmpeg-bin");
+      try {
+        if (!existsSync(tmp)) copyFileSync(c, tmp);
+        chmodSync(tmp, 0o755);
+        return tmp;
+      } catch {}
+    }
+  }
   return "ffmpeg";
 }
 
