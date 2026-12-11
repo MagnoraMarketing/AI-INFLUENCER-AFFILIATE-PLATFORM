@@ -35,7 +35,7 @@ export function fontsDir(): string {
 
 function run(args: string[], timeoutMs = 240_000): Promise<string> {
   return new Promise((resolve, reject) => {
-    execFile(ffmpegPath(), ["-hide_banner", "-nostdin", ...args], { timeout: timeoutMs, maxBuffer: 16 * 1024 * 1024 }, (err, _stdout, stderr) => {
+    execFile(/*turbopackIgnore: true*/ ffmpegPath(), ["-hide_banner", "-nostdin", ...args], { timeout: timeoutMs, maxBuffer: 16 * 1024 * 1024 }, (err, _stdout, stderr) => {
       if (err) reject(new Error(`ffmpeg fejlede: ${String(stderr).split("\n").filter((l) => !/Fontconfig/.test(l)).slice(-6).join(" | ").slice(0, 600)}`));
       else resolve(String(stderr));
     });
@@ -59,7 +59,7 @@ export function parseDuration(stderr: string): number | null {
 export async function probeDuration(file: string): Promise<number | null> {
   // ffmpeg uden output afslutter med fejlkode; varigheden står i stderr alligevel.
   return new Promise((resolve) => {
-    execFile(ffmpegPath(), ["-hide_banner", "-i", file], { timeout: 30_000 }, (_e, _o, stderr) => resolve(parseDuration(String(stderr))));
+    execFile(/*turbopackIgnore: true*/ ffmpegPath(), ["-hide_banner", "-i", file], { timeout: 30_000 }, (_e, _o, stderr) => resolve(parseDuration(String(stderr))));
   });
 }
 
