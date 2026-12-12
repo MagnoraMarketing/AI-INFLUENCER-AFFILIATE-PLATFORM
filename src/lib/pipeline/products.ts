@@ -7,7 +7,7 @@ import { classifyCategory } from "../content/categories";
 export async function rankAllProducts() {
   const s = await getSettings();
   const rows = await query<any>(
-    `SELECT p.*, ap.commission_value, ap.commission_type, ap.lead_value, ap.commission_is_estimate,
+    `SELECT p.*, ap.deeplink_template, ap.commission_value, ap.commission_type, ap.lead_value, ap.commission_is_estimate,
        COALESCE(h.clicks,0) AS hist_clicks, COALESCE(h.convs,0) AS hist_conversions, COALESCE(h.comm,0) AS hist_commission,
        COALESCE(m.clicks,0) AS merchant_clicks, COALESCE(m.convs,0) AS merchant_conversions,
        COALESCE(r.cnt,0) AS product_recent_videos
@@ -60,6 +60,8 @@ export async function rankAllProducts() {
       same_category_recent_videos: catCount.get(cat) ?? 0,
       product_recent_videos: Number(p.product_recent_videos),
       production_cost_dkk: 0,
+      trend_rank: p.trend_rank ?? null,
+      has_tracking: !!p.deeplink_template || /partner-ads\.com/i.test(p.affiliate_url ?? ""),
     });
     const score = allowed && !allowed.has(cat) ? 0 : res.score;
     updates.push({ id: p.id, score, expected_earnings: res.expected_earnings, breakdown: res.breakdown });
