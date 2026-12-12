@@ -10,6 +10,7 @@ import { hfVoice } from "../hf/service";
 import { concatAudio } from "../video/ffmpeg";
 import { saveMedia } from "../media/store";
 import { log } from "../logger";
+import { ParkError } from "../jobs/errors";
 
 /** Opretter videoprojekter for dagens og morgendagens slots (idempotent via UNIQUE(product_id, slot_at) + jobnøgle). */
 export async function planUpcomingSlots(days = 2) {
@@ -131,7 +132,17 @@ export async function makeVoiceover(projectId: number) {
   const existing = await one<any>("SELECT id FROM video_assets WHERE video_project_id=$1 AND kind='audio' AND source=$2", [projectId, `hf-tts:v${script.version}`]);
   if (!existing) {
     await query("UPDATE video_projects SET stage='VOICE', status='PROCESSING', updated_at=now() WHERE id=$1", [projectId]);
-    const parts = await hfVoice(script.full_text, projectId);
+    let parts: Uint8Array[];
+    try {
+      parts = await hfVoice(script.full_text, projectId);
+    } catch (e) {
+      if (!(e instanceof ParkError)) throw e;
+      // Ingen gratis stemme lige nu → videoen laves med undertekster uden voiceover i stedet for at vente.
+      await log("info", "content", `Projekt ${projectId}: ${e.message} – fortsætter uden voiceover`);
+      await query("UPDATE video_projects SET stage='VIDEO', status='PENDING', updated_at=now() WHERE id=$1", [projectId]);
+      await enqueue("video.generate", { projectId }, { idempotencyKey: `gen:${projectId}:${script.version}`, videoProjectId: projectId, maxAttempts: 2 });
+      return { voice: "skipped" };
+    }
     const audio = await concatAudio(parts);
     const media = await saveMedia(audio.bytes, { kind: "audio", mime: "audio/mp4", projectId });
     await query(

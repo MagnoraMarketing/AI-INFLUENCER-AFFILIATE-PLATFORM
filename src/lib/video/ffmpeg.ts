@@ -234,6 +234,27 @@ export async function composeTikTok(input: ComposeInput): Promise<{ bytes: Uint8
   });
 }
 
+/**
+ * Gratis klip uden GPU: influencerens billede med langsom zoom (Ken Burns).
+ * Bruges når Hugging Face-kvoten er brugt, så der altid kommer en video ud.
+ */
+export async function stillClip(image: Uint8Array, seconds = 5): Promise<Uint8Array> {
+  return withTmp(async (dir) => {
+    const img = path.join(dir, "still.jpg");
+    const out = path.join(dir, "still.mp4");
+    await fs.writeFile(img, image);
+    const frames = Math.round(seconds * 30);
+    await run([
+      "-framerate", "30", "-loop", "1", "-i", img, "-frames:v", String(frames),
+      "-vf",
+      "scale=1440:2560:force_original_aspect_ratio=increase,crop=1440:2560," +
+        `zoompan=z='1+0.12*on/${frames}':d=1:x='iw/2-(iw/zoom/2)':y='ih/3-(ih/zoom/3)':s=720x1280:fps=30,setsar=1`,
+      "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p", "-y", out,
+    ]);
+    return new Uint8Array(await fs.readFile(out));
+  });
+}
+
 /** Lille JPEG-thumbnail fra et videoklip (til dashboardet). */
 export async function thumbnail(video: Uint8Array, atSeconds = 1): Promise<Uint8Array> {
   return withTmp(async (dir) => {

@@ -50,18 +50,17 @@ describe("End-to-end pipeline (uden betalte tjenester)", () => {
     await runJobs({ budgetMs: 280_000 });
 
     const vp = await one<any>("SELECT * FROM video_projects WHERE id=$1", [projectId]);
-    expect(["BLOCKED", "WAITING_FOR_FREE_GENERATION"]).toContain(vp.status);
+    // Uden gratis GPU venter projektet ikke længere: stemmen springes over, og videoen laves uden GPU.
+    expect(vp.stage).not.toBe("SCRIPT");
     expect(vp.hook).toBeTruthy();
     const link = await one<any>("SELECT * FROM affiliate_links WHERE id=$1", [vp.affiliate_link_id]);
     expect(link.target_url).toContain(`uid=v${projectId}`);
     const script = await one<any>("SELECT * FROM video_scripts WHERE video_project_id=$1", [projectId]);
     expect(script.full_text).toMatch(/^Annonce\./);
     const voice = await one<any>("SELECT * FROM jobs WHERE type='content.voice' AND video_project_id=$1", [projectId]);
-    expect(voice.status).toBe("BLOCKED");
-    expect(voice.error).toContain("IKKE FORBUNDET");
-    expect((await one<any>("SELECT count(*)::int c FROM video_generations")).c).toBe(0);
+    expect(voice.status).toBe("COMPLETED");
     const logs = await one<any>("SELECT count(*)::int c FROM generation_logs WHERE action='BLOCK'");
-    expect(logs.c).toBe(1);
+    expect(logs.c).toBeGreaterThanOrEqual(1);
     expect((await one<any>("SELECT count(*)::int c FROM generation_logs WHERE action='SUBMIT'")).c).toBe(0);
   });
 

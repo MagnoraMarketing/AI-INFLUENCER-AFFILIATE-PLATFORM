@@ -50,8 +50,8 @@ export const handlers: Record<string, Handler> = {
       const s = await getSettings();
       if (s.hf_quota_wait_until && new Date(s.hf_quota_wait_until).getTime() <= Date.now()) await setSetting("hf_quota_wait_until", null);
       const st = await checkHf();
-      if (st.allowed) {
-        // Gratis adgang OK igen (ny dag / token forbundet) → genoptag ventende og blokerede videoer.
+      {
+        // Genoptag ventende videoer: med gratis GPU laves AI-video, ellers en gratis video uden GPU (billede + zoom).
         const r = await query<{ video_project_id: number | null }>(
           `UPDATE jobs SET status='PENDING', run_at=now(), error=NULL, finished_at=NULL, attempts=0
            WHERE type IN ('content.voice','video.generate') AND status IN ('WAITING_FOR_FREE_GENERATION','BLOCKED')

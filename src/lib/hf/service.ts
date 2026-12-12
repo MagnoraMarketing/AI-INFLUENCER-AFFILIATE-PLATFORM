@@ -85,7 +85,8 @@ async function guardedCall<T>(model: string, projectId: number | null, fn: (toke
     return r;
   } catch (e) {
     if (e instanceof HfQuotaError) {
-      const until = new Date(Date.now() + 20 * 3600_000).toISOString();
+      // Kvoten fyldes løbende op igen – prøv igen om 6 timer (imens laves videoer uden GPU).
+      const until = new Date(Date.now() + 6 * 3600_000).toISOString();
       await setSetting("hf_quota_wait_until", until);
       await logGen({ model, action: "QUOTA", allowed: false, reason: errMsg(e), projectId });
       await log("warn", "huggingface", `Gratis GPU-kvote brugt – venter til ${until}`);
