@@ -76,7 +76,7 @@ export async function importFeed(programId: number) {
 }
 
 /** Fælles upsert for feed- og katalogprodukter. Dubletter undgås via (merchant, external_id). */
-async function upsertProducts(programId: number, program: any, all: Array<FeedProduct & { trend_rank?: number | null }>, source: string) {
+export async function upsertProducts(programId: number, program: any, all: Array<FeedProduct & { trend_rank?: number | null }>, source: string) {
   const seen = new Set<string>();
   const items = all.filter((x) => !seen.has(x.external_id) && !!seen.add(x.external_id));
   let n = 0;

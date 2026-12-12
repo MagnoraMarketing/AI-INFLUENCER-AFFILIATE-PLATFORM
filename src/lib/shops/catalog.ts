@@ -179,3 +179,72 @@ export async function fetchSitemapSample(
   }
   return { products, nextCursor: total ? (cursor + i) % total : 0, total };
 }
+
+// ---------- Enkelt produktlink ----------
+
+/** Finder butikkens produktadresse i et indsat link (også Partner-Ads-links med htmlurl=…). */
+export function productUrlFrom(input: string): string | null {
+  const raw = input.trim();
+  if (!raw) return null;
+  let u: URL;
+  try {
+    u = new URL(/^https?:\/\//i.test(raw) ? raw : `https://${raw}`);
+  } catch {
+    return null;
+  }
+  if (/(^|\.)partner-ads\.com$/i.test(u.hostname)) {
+    const inner = u.searchParams.get("htmlurl") ?? /\/c\/p\/\d+\/b\/\d+\/(https?:\/\/.+)$/i.exec(u.pathname + u.search)?.[1] ?? null;
+    return inner ? productUrlFrom(decodeURIComponent(inner)) : null;
+  }
+  if (u.protocol === "http:") u.protocol = "https:";
+  if (!/\./.test(u.hostname) || /^(localhost|\d+\.\d+\.\d+\.\d+|\[.*\])$/i.test(u.hostname)) return null;
+  u.hash = "";
+  return u.toString();
+}
+
+export const hostKey = (url: string) => new URL(url).hostname.replace(/^www\./i, "").toLowerCase();
+
+function metaContent(html: string, prop: string): string | null {
+  const re = new RegExp(`<meta[^>]+(?:property|name)=["']${prop}["'][^>]*content=["']([^"']*)["']`, "i");
+  const re2 = new RegExp(`<meta[^>]+content=["']([^"']*)["'][^>]*(?:property|name)=["']${prop}["']`, "i");
+  return (re.exec(html) ?? re2.exec(html))?.[1] ?? null;
+}
+
+/** Henter ét produkt fra en produktside: Shopify-JSON, ellers schema.org, ellers Open Graph. */
+export async function fetchProductFromUrl(url: string, merchant: string): Promise<CatalogProduct> {
+  const u = new URL(url);
+  const m = /\/products\/([^/?#]+)/.exec(u.pathname);
+  if (m) {
+    try {
+      const data = (await (await get(`${u.protocol}//${u.host}/products/${m[1]}.json`)).json()) as { product?: any };
+      const p = mapShopifyProduct(data.product, `${u.protocol}//${u.host}`, merchant, null);
+      if (p) return p;
+    } catch {
+      // ikke Shopify – prøv selve siden
+    }
+  }
+  const html = await (await get(url)).text();
+  const ld = parseProductJsonLd(html, url, merchant);
+  if (ld) return ld;
+  const title = metaContent(html, "og:title") ?? /<title>([^<]*)<\/title>/i.exec(html)?.[1]?.trim();
+  if (!title) throw new Error("Kunne ikke læse produktet på siden");
+  const price = Number(String(metaContent(html, "product:price:amount") ?? metaContent(html, "og:price:amount") ?? "").replace(",", "."));
+  return {
+    external_id: `url-${(u.pathname + u.search).slice(0, 180)}`,
+    merchant,
+    name: stripHtml(title)!.slice(0, 500),
+    description: stripHtml(metaContent(html, "og:description") ?? metaContent(html, "description")),
+    price: isFinite(price) && price > 0 ? price : null,
+    old_price: null,
+    image_url: metaContent(html, "og:image"),
+    category: null,
+    brand: null,
+    ean: null,
+    in_stock: null,
+    stock_quantity: null,
+    affiliate_url: null,
+    product_url: url,
+    raw: null as any,
+    trend_rank: null,
+  };
+}
