@@ -13,7 +13,7 @@ export default async function TikTok({ searchParams }: { searchParams: Promise<{
   try { s = await getSettings(); } catch {}
   const accounts = await rows<any>("SELECT id, open_id, display_name, avatar_url, scopes, access_expires_at, refresh_expires_at, is_active, creator_info FROM tiktok_accounts ORDER BY updated_at DESC");
   return (
-    <Page title="TikTok Integration" sub="Officiel Content Posting API (Direct Post) + Login Kit. Ingen browserbots." msg={msg}>
+    <Page title="TikTok-konto" sub="Officiel Content Posting API (Direct Post) + Login Kit. Ingen browserbots." msg={msg}>
       {error ? <div className="alert a-bad">TikTok: {error === "missing_keys" ? "TIKTOK_CLIENT_KEY/SECRET mangler i Vercel" : error}</div> : null}
       {connected ? <div className="alert a-ok">TikTok-konto forbundet.</div> : null}
       <div className="grid g2">

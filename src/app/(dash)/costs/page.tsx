@@ -16,7 +16,7 @@ export default async function Costs() {
     (SELECT count(*) FROM generation_logs WHERE action='BLOCK') AS blocks,
     (SELECT COALESCE(sum(size_bytes),0) FROM media_files) AS media_bytes`);
   return (
-    <Page title="Cost Management" sub="Mål: 0 kr. i uautoriseret forbrug">
+    <Page title="Omkostninger" sub="Mål: 0 kr. i uautoriseret forbrug">
       <div className="grid g3">
         <div className="card stat"><div className="label">Betalt forbrug</div><div className="value">0 kr.</div><div className="hint">budgetspærre = 0, kan ikke hæves fra UI</div></div>
         <div className="card stat"><div className="label">Gratis AI-kald</div><div className="value">{t?.gens ?? 0}</div><div className="hint">0 kr. – Hugging Face ZeroGPU · {(Number(t?.media_bytes ?? 0) / 1e6).toFixed(0)} MB medier i databasen</div></div>

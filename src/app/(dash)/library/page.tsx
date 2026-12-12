@@ -10,7 +10,7 @@ export default async function Library() {
      ORDER BY vp.id DESC, a.id DESC LIMIT 60`,
   );
   return (
-    <Page title="Video Library" sub="Alle producerede videoer">
+    <Page title="Mine videoer" sub="Alle producerede videoer">
       <div className="grid g4">
         {vids.map((v) => (
           <div key={v.id} className="card">

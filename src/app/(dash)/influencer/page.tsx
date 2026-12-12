@@ -18,7 +18,7 @@ export default async function Influencer({ searchParams }: { searchParams: Promi
     </>
   );
   return (
-    <Page title="AI Influencer" sub="Én fast identitet, der genbruges i alle videoer" msg={msg}>
+    <Page title="Kelly – AI-influencer" sub="Én fast identitet, der genbruges i alle videoer" msg={msg}>
       <div className="alert a-info">
         Influenceren er AI-genereret. Alt indhold markeres som AI-genereret (TikTok <span className="mono">is_aigc</span>) og som reklame.
         Hun påstår aldrig at have testet produkter.

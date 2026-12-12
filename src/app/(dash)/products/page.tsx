@@ -13,7 +13,7 @@ export default async function Products({ searchParams }: { searchParams: Promise
   );
   const programs = await rows<any>("SELECT id, merchant FROM affiliate_programs WHERE is_approved ORDER BY merchant");
   return (
-    <Page title="Products" sub="Produkter fra dine godkendte Partner-Ads-programmer" msg={msg}>
+    <Page title="Produkter" sub="Produkter fra dine godkendte Partner-Ads-programmer" msg={msg}>
       <Card>
         <form className="row">
           <input name="q" defaultValue={q} placeholder="Søg navn/brand" style={{ maxWidth: 280 }} />

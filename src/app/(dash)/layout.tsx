@@ -14,10 +14,13 @@ export default async function DashLayout({ children }: { children: ReactNode }) 
   return (
     <div className="shell">
       <aside className="side">
-        <div className="brand">
-          AI Influencer
-          <small>Affiliate Platform · DK</small>
-        </div>
+        <a href="/" className="brand">
+          <img src="/avatars/kelly.jpg" alt="Kelly" />
+          <span>
+            Kelly
+            <small>AI-influencer · DK</small>
+          </span>
+        </a>
         <Nav />
       </aside>
       <main className="main">

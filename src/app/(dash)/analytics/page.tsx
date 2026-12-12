@@ -10,7 +10,7 @@ export default async function Analytics() {
   );
   const tot = await row<any>(`SELECT COALESCE(sum(view_count),0) v, COALESCE(sum(like_count),0) l, COALESCE(sum(comment_count),0) c, COALESCE(sum(share_count),0) s FROM tiktok_posts`);
   return (
-    <Page title="TikTok Analytics" sub="Data fra TikTok Display API (video.list). Profilbesøg udstilles ikke af API'et.">
+    <Page title="TikTok-statistik" sub="Data fra TikTok Display API (video.list). Profilbesøg udstilles ikke af API'et.">
       <div className="grid g4">
         <div className="card stat"><div className="label">Visninger</div><div className="value">{num(tot?.v ?? 0)}</div></div>
         <div className="card stat"><div className="label">Likes</div><div className="value">{num(tot?.l ?? 0)}</div></div>

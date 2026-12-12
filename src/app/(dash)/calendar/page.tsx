@@ -19,7 +19,7 @@ export default async function Calendar({ searchParams }: { searchParams: Promise
      WHERE vp.slot_at > now() - interval '1 day' ORDER BY vp.slot_at LIMIT 20`,
   );
   return (
-    <Page title="Publishing Calendar" sub="Standard 09:00 og 17:00 (Europe/Copenhagen). Hvert opslag godkendes manuelt før publicering." msg={msg}>
+    <Page title="Udgivelsesplan" sub="Standard 09:00 og 17:00 (Europe/Copenhagen). Hvert opslag godkendes manuelt før publicering." msg={msg}>
       {audited?.value !== true ? (
         <div className="alert a-warn">TikTok-appen er ikke markeret som auditeret. Uauditerede apps kan kun publicere som <b>SELF_ONLY</b> (privat). Ansøg om audit i TikTok Developer Portal.</div>
       ) : null}
