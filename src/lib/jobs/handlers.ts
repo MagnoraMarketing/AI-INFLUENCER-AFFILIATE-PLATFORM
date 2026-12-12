@@ -1,7 +1,7 @@
 import type { Job } from "./engine";
 import { ParkError } from "./errors";
 import { query } from "../db";
-import { importFeed, importPartnerAdsClicks, importSalesReport, syncPrograms } from "../pipeline/partnerads";
+import { importProducts, importPartnerAdsClicks, importSalesReport, syncPrograms } from "../pipeline/partnerads";
 import { rankAllProducts } from "../pipeline/products";
 import { makeVoiceover, planUpcomingSlots, writeScript } from "../pipeline/content";
 import { composeAndQueuePublish, startGeneration } from "../pipeline/video";
@@ -25,11 +25,11 @@ export const handlers: Record<string, Handler> = {
   "partnerads.sync_programs": { run: () => syncPrograms() },
   "partnerads.import_feeds": {
     run: async () => {
-      const programs = await query<any>("SELECT id FROM affiliate_programs WHERE network='partner-ads' AND is_approved AND is_active AND has_feed");
+      const programs = await query<any>("SELECT id FROM affiliate_programs WHERE network='partner-ads' AND is_approved AND is_active AND (has_feed OR catalog_url IS NOT NULL)");
       const results: any[] = [];
       for (const p of programs) {
         try {
-          results.push({ id: p.id, ...(await importFeed(p.id)) });
+          results.push({ id: p.id, ...(await importProducts(p.id)) });
         } catch (e) {
           results.push({ id: p.id, error: (e as Error).message });
         }
@@ -37,7 +37,7 @@ export const handlers: Record<string, Handler> = {
       return results;
     },
   },
-  "partnerads.import_feed": { run: (j) => importFeed(Number(j.payload.programId)) },
+  "partnerads.import_feed": { run: (j) => importProducts(Number(j.payload.programId)) },
   "partnerads.import_clicks": { run: () => importPartnerAdsClicks() },
   "partnerads.import_sales": { run: () => importSalesReport() },
   "products.rank": { run: () => rankAllProducts() },

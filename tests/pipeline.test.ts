@@ -35,6 +35,8 @@ describe("End-to-end pipeline (uden betalte tjenester)", () => {
     await importFeed(bc.id);
     expect((await one<any>("SELECT count(*)::int c FROM products WHERE merchant='Basic Clean'")).c).toBe(2);
 
+    // Lead-programmet skal have et sporbart link for at blive valgt
+    await query("UPDATE affiliate_programs SET deeplink_template='https://www.partner-ads.com/dk/klikbanner.php?partnerid=1&bannerid=3&htmlurl={url}' WHERE merchant='Gardinbus.nu'");
     await rankAllProducts();
     const top = await one<any>("SELECT name, score FROM products WHERE merchant='Basic Clean' AND external_id='BC1'");
     const sold = await one<any>("SELECT score FROM products WHERE external_id='BC2'");

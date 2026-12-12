@@ -24,6 +24,10 @@ export interface RankInput {
   same_category_recent_videos: number;
   product_recent_videos: number;
   production_cost_dkk: number;
+  /** Placering i butikkens "populære produkter" (1 = mest populær). */
+  trend_rank?: number | null;
+  /** Har produktet et sporbart Partner-Ads-link? Uden det tjenes der intet. */
+  has_tracking?: boolean;
 }
 
 export interface RankResult {
@@ -41,6 +45,10 @@ export function rankProduct(p: RankInput): RankResult {
   const cat: CategoryKey = classifyCategory(p.category, p.name, p.description);
   bd.category = { value: cat, source: "rule" };
 
+  if (p.has_tracking === false) {
+    bd.excluded = { value: "Mangler affiliate-link (indsæt det fra Partner-Ads)", source: "rule" };
+    return { score: 0, expected_earnings: 0, breakdown: bd };
+  }
   if (p.in_stock === false) {
     bd.excluded = { value: "Ikke på lager", source: "actual" };
     return { score: 0, expected_earnings: 0, breakdown: bd };
@@ -87,7 +95,10 @@ export function rankProduct(p: RankInput): RankResult {
   bd.freshness_factor = { value: freshness, source: "rule" };
   const visual = p.image_url || isLead ? 1 : 0.7;
   bd.has_image = { value: p.image_url ? "ja" : "nej", source: "actual" };
-  clicks = clicks * competition * freshness * visual;
+  // Trend: butikkens egne "populære produkter" sælger bedst – top 1 får +60 %, aftagende til 0 ved nr. 150
+  const trend = p.trend_rank && p.trend_rank > 0 ? 1 + 0.6 * Math.max(0, 1 - (p.trend_rank - 1) / 150) : 1;
+  if (p.trend_rank) bd.trend = { value: `#${p.trend_rank} hos butikken (×${round(trend, 2)})`, source: "actual" };
+  clicks = clicks * competition * freshness * visual * trend;
   bd.expected_clicks = { value: round(clicks, 1), source: "estimate" };
 
   const gross = clicks * cr * commissionPerSale * priceFactor;

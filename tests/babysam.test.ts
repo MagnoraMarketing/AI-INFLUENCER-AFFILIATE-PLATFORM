@@ -4,7 +4,7 @@
 import { describe, it, expect, beforeAll, vi } from "vitest";
 import { freshDb } from "./helpers";
 import { query, one } from "@/lib/db";
-import { getSetting } from "@/lib/settings";
+import { getSetting, setSetting } from "@/lib/settings";
 import { importFeed, storeSales } from "@/lib/pipeline/partnerads";
 import { rankAllProducts } from "@/lib/pipeline/products";
 import { createProjectForProduct } from "@/lib/pipeline/content";
@@ -70,6 +70,7 @@ describe("BabySam via Partner-Ads (program 7013)", () => {
 
   it("importerer feedet fra den indsatte feed-URL og lærer partner-ID'et", async () => {
     const p = await one<any>("SELECT id FROM affiliate_programs WHERE external_program_id='7013'");
+    await setSetting("partnerads_partner_id", ""); // migreringen sætter 52168 – her testes at ID'et læres fra feed-URL'en
     await query("UPDATE affiliate_programs SET feed_url=$2 WHERE id=$1", [p.id, FEED_URL]);
     const r = await importFeed(p.id);
     expect(r.imported).toBe(2);
