@@ -13,6 +13,7 @@ import { whoami } from "@/lib/hf/gradio";
 import { saveMedia } from "@/lib/media/store";
 import { toJpeg } from "@/lib/video/ffmpeg";
 import { createProjectForProduct } from "@/lib/pipeline/content";
+import { createSalesVideo } from "@/lib/pipeline/quick";
 import { approvePublishingJob } from "@/lib/pipeline/publish";
 import { importSalesCsv } from "@/lib/pipeline/partnerads";
 import { deeplinkTemplateFrom, partnerIdFrom } from "@/lib/partnerads/links";
@@ -263,6 +264,24 @@ export async function createProject(formData: FormData) {
     done("/products", errMsg(e));
   }
   redirect(`/studio?project=${id}`);
+}
+
+/** Én knap: kampagne (+ evt. produktlink) → manuskript, voiceover og video med Kelly. */
+export async function makeSalesVideo(formData: FormData) {
+  await requireAdmin();
+  let id = 0;
+  let msg = "";
+  try {
+    const r = await createSalesVideo(Number(formData.get("program_id")), str(formData, "link"));
+    id = r.projectId;
+    const run = await runJobs({ types: ["content.script", "content.voice", "video.generate", "video.compose"], budgetMs: 270_000, maxJobs: 6 });
+    const last = run.processed.at(-1)?.outcome;
+    msg = `Salgsvideo startet for ${r.productName}${last ? ` (${last})` : ""}`;
+  } catch (e) {
+    done("/studio", errMsg(e));
+  }
+  revalidatePath("/studio");
+  redirect(`/studio?project=${id}&msg=${encodeURIComponent(msg)}`);
 }
 
 export async function toggleExclude(formData: FormData) {

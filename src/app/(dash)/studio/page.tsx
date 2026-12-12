@@ -2,13 +2,18 @@ import { Page, Card, Badge, usd } from "@/components/ui";
 import { row, rows } from "@/lib/safe";
 import { formatCph } from "@/lib/time";
 import { appUrl } from "@/lib/env";
-import { regenerateScript, requestGeneration } from "../../actions";
+import { makeSalesVideo, regenerateScript, requestGeneration } from "../../actions";
 
 export default async function Studio({ searchParams }: { searchParams: Promise<{ project?: string; msg?: string }> }) {
   const { project, msg } = await searchParams;
   const projects = await rows<any>(
     `SELECT vp.id, vp.status, vp.stage, vp.slot_at, vp.created_at, p.name FROM video_projects vp LEFT JOIN products p ON p.id=vp.product_id
      ORDER BY vp.created_at DESC LIMIT 40`,
+  );
+  const campaigns = await rows<any>(
+    `SELECT id, merchant, commission_value, commission_type, deeplink_template IS NOT NULL AS ready,
+            (SELECT count(*) FROM products p WHERE p.program_id=ap.id) AS n
+     FROM affiliate_programs ap WHERE is_approved AND is_active ORDER BY (deeplink_template IS NULL), merchant`,
   );
   const id = Number(project ?? projects[0]?.id ?? 0);
   const vp = id ? await row<any>(
@@ -22,6 +27,29 @@ export default async function Studio({ searchParams }: { searchParams: Promise<{
   const audio = assets.find((a) => a.kind === "audio");
   return (
     <Page title="Video Studio" sub="Produkt · hook · manuskript · voiceover · undertekster · CTA · link · videoprompt" msg={msg}>
+      <Card title="Lav salgsvideo">
+        <form action={makeSalesVideo} className="row" style={{ alignItems: "flex-end", flexWrap: "wrap", gap: 10 }}>
+          <label style={{ flex: "0 1 260px" }}>
+            <div className="small muted">1. Kampagne</div>
+            <select name="program_id" required defaultValue={campaigns.find((c) => c.ready)?.id}>
+              {campaigns.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.merchant}{c.commission_value ? ` · ${Number(c.commission_value)}${c.commission_type === "fixed" ? " kr." : " %"}` : ""}{c.ready ? "" : " (indsæt affiliate-link første gang)"}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label style={{ flex: "1 1 360px" }}>
+            <div className="small muted">2. Produktlink eller affiliate-link fra Partner-Ads (valgfrit – tomt = bedste trend-produkt)</div>
+            <input name="link" placeholder="https://www.babysam.dk/… eller https://www.partner-ads.com/dk/klikbanner.php?…" />
+          </label>
+          <button className="primary">Lav salgsvideo</button>
+        </form>
+        <p className="small muted" style={{ marginTop: 6 }}>
+          Kelly præsenterer produktet i en lodret 9:16-video med hook, fordele, pris og opfordring – klar til TikTok, Reels og Shorts.
+          Affiliate-linket med sporing laves automatisk. Det tager et par minutter; siden opdateres når den er klar.
+        </p>
+      </Card>
       <div className="grid" style={{ gridTemplateColumns: "260px 1fr" }}>
         <Card title="Projekter">
           {projects.map((p) => (
@@ -68,6 +96,13 @@ export default async function Studio({ searchParams }: { searchParams: Promise<{
               ) : null}
               <Card title="Medier">
                 {video ? <video src={video.url} controls playsInline style={{ maxHeight: 480 }} /> : <p className="muted">Ingen video endnu.</p>}
+                {video ? (
+                  <div style={{ marginTop: 10 }}>
+                    <a className="btn" href={video.url} download={`salgsvideo-${vp.id}.mp4`}>Download video</a>
+                    <h3 style={{ marginTop: 10 }}>Tekst til opslaget (kopiér)</h3>
+                    <textarea readOnly rows={4} style={{ width: "100%" }} defaultValue={`${vp.caption ?? ""}${vp.code ? `\n\n${appUrl()}/go/${vp.code}` : ""}`} />
+                  </div>
+                ) : null}
                 {audio ? <div style={{ marginTop: 8 }}><audio src={audio.url} controls /></div> : <p className="small muted">Ingen voiceover (gratis TTS ikke tilgængelig eller ikke kørt).</p>}
               </Card>
               <Card title="Genereringer og jobs">
