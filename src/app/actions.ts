@@ -15,6 +15,7 @@ import { toJpeg } from "@/lib/video/ffmpeg";
 import { createProjectForProduct } from "@/lib/pipeline/content";
 import { approvePublishingJob } from "@/lib/pipeline/publish";
 import { importSalesCsv } from "@/lib/pipeline/partnerads";
+import { deeplinkTemplateFrom, partnerIdFrom } from "@/lib/partnerads/links";
 import { addReferenceImage, generateReferenceImage, getActiveProfile, setPrimaryReference } from "@/lib/pipeline/influencer";
 import { revokeToken } from "@/lib/tiktok/api";
 import { decrypt, encrypt } from "@/lib/crypto";
@@ -102,6 +103,11 @@ export async function saveSettings(formData: FormData) {
     } else {
       v = str(formData, k);
       if (k === "voice" && !["kvinde", "mand"].includes(v)) continue;
+      if (k === "partnerads_partner_id" && v) {
+        const id = partnerIdFrom(v); // accepterer både "52168" og et indsat affiliate-link
+        if (!id) continue;
+        v = id;
+      }
       if (k.startsWith("hf_") && k.endsWith("_space")) {
         try {
           const u = new URL(v);
@@ -268,14 +274,32 @@ export async function toggleExclude(formData: FormData) {
 export async function saveProgram(formData: FormData) {
   await requireAdmin();
   const feed = str(formData, "feed_url");
-  const deeplink = str(formData, "deeplink_template");
+  let deeplink = str(formData, "deeplink_template").replace(/PRODUKTLINK/g, "{url}");
   if (feed && !/^https:\/\//.test(feed)) done("/partner-ads", "Feed-URL skal være https");
-  if (deeplink && (!/^https:\/\//.test(deeplink) || !deeplink.includes("{url}"))) done("/partner-ads", "Deeplink-skabelon skal være https og indeholde {url}");
+  // Et indsat affiliate-link (fx klikbanner.php?partnerid=…&bannerid=…) laves selv om til en skabelon.
+  if (deeplink && !deeplink.includes("{url}")) {
+    const t = deeplinkTemplateFrom(deeplink);
+    if (!t) done("/partner-ads", "Kunne ikke læse affiliate-linket – indsæt et link fra Partner-Ads med partnerid og bannerid");
+    deeplink = t!;
+  }
+  if (deeplink && !/^https:\/\//.test(deeplink)) done("/partner-ads", "Affiliate-link skal være https");
   await query(
     `UPDATE affiliate_programs SET feed_url=NULLIF($2,''), deeplink_template=NULLIF($3,''), is_active=$4 WHERE id=$1`,
     [Number(formData.get("id")), feed, deeplink, bool(formData, "is_active")],
   );
-  done("/partner-ads", "Program gemt");
+  // Partner-ID'et læres automatisk fra linket første gang.
+  const learned = partnerIdFrom(deeplink.replace("{url}", "")) ?? partnerIdFrom(feed);
+  let note = "";
+  if (learned) {
+    const current = await getSetting("partnerads_partner_id");
+    if (!current) {
+      await setSetting("partnerads_partner_id", learned);
+      note = ` – Partner-ID ${learned} gemt`;
+    } else if (current !== learned) {
+      note = ` – OBS: linket har Partner-ID ${learned}, men indstillingen er ${current}`;
+    }
+  }
+  done("/partner-ads", `Program gemt${note}`);
 }
 
 export async function importProgramFeed(formData: FormData) {
