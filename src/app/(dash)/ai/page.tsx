@@ -87,7 +87,7 @@ export default async function AiPage({ searchParams }: { searchParams: Promise<{
                 <div className="stepbody">
                   <b className="big">Billede af influenceren</b>
                   <div className="row" style={{ alignItems: "flex-start", gap: 12, marginTop: 6 }}>
-                    {ref ? <img src={ref.url} alt="Freja" style={{ width: 90, aspectRatio: "9/16", objectFit: "cover", borderRadius: 8 }} /> : null}
+                    {ref ? <img src={ref.url} alt="Kelly" style={{ width: 90, aspectRatio: "9/16", objectFit: "cover", borderRadius: 8 }} /> : null}
                     <div style={{ flex: 1 }}>
                       <p className="small muted">Samme ansigt bruges i alle videoer.</p>
                       <form action={makeReferenceImage}><button className="primary" disabled={!free}>✨ Lav billede gratis</button></form>

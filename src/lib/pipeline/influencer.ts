@@ -26,6 +26,7 @@ export async function getActiveProfile(): Promise<Persona & { id: number }> {
         DEFAULT_PERSONA.seed,
       ],
     );
+    await addReferenceImage(p.id, DEFAULT_PERSONA.avatar_url, "Kelly – fast avatar (FLUX.1, Hugging Face)", true);
   }
   return p as Persona & { id: number };
 }
@@ -55,11 +56,11 @@ export async function setPrimaryReference(assetId: number) {
 /** Engelsk billedprompt (FLUX forstår engelsk bedst) – samme identitet som persona-beskrivelsen. */
 export function referencePrompt(extra = "") {
   return (
-    "Photorealistic smartphone photo, vertical portrait. A 27-year-old Scandinavian woman, oval face, light freckles on nose and cheeks, " +
-    "grey-green eyes, natural dark-blonde eyebrows, shoulder-length dark-blonde hair with soft waves and a middle part tucked behind one ear, " +
-    "minimal makeup with a light glow, friendly open expression, oversized beige knit sweater, simple gold jewelry. " +
-    "She sits at a dining table in a bright Nordic minimalist home, light wood and linen tones, natural daylight, looking at the camera and smiling. " +
-    "Realistic skin texture, no filters, no text. " +
+    "Photorealistic smartphone photo, vertical portrait. Kelly, a 29-year-old Danish mother and lifestyle influencer, warm genuine smile, " +
+    "long honey-blonde hair in a loose low ponytail with a few face-framing strands, light hazel eyes, soft natural makeup, small gold hoop earrings, " +
+    "wearing a cream ribbed knit cardigan over a white t-shirt. She sits on a light oak floor in a bright Scandinavian nursery with linen curtains, " +
+    "wooden toys and a soft sheepskin rug, natural window daylight, looking directly at the camera, friendly and trustworthy. " +
+    "Realistic skin texture, shallow depth of field, no filters, no text, no logos. " +
     extra
   ).trim();
 }

@@ -86,6 +86,8 @@ export async function fetchBytes(url: string): Promise<{ bytes: Uint8Array; mime
     if (!m) throw new Error(`Mediefil ${id} findes ikke længere`);
     return m;
   }
+  // Statiske filer fra appen selv (fx /avatars/kelly.jpg)
+  if (/^\/[a-z0-9/_.-]+$/i.test(url) && !url.includes("..")) url = `${appUrl()}${url}`;
   if (!/^https:\/\//.test(url)) throw new Error("Kun https-URL'er understøttes");
   const res = await fetch(url, { signal: AbortSignal.timeout(60_000) });
   if (!res.ok) throw new Error(`Kunne ikke hente ${url}: ${res.status}`);
