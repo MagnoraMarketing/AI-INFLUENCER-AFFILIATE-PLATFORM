@@ -47,3 +47,27 @@ export function partnerIdFrom(input: string | null | undefined): string | null {
   if (/^\d+$/.test(v)) return v;
   return parsePartnerAdsLink(v)?.partnerId ?? null;
 }
+
+/** Produktets affiliate-link uden video-ID: eget link, feed-link eller kampagnens skabelon + produktets adresse. */
+export function productAffiliateLink(p: { manual_affiliate_url?: string | null; affiliate_url?: string | null; product_url?: string | null }, template: string | null): string | null {
+  if (p.manual_affiliate_url) return p.manual_affiliate_url;
+  if (p.affiliate_url) return p.affiliate_url;
+  if (template && p.product_url) return template.replace("{url}", encodeURIComponent(p.product_url));
+  return null;
+}
+
+/** Renser et indtastet affiliate-link: kun https, og et evt. gammelt video-ID (uid) fjernes – det sættes pr. video. */
+export function cleanAffiliateLink(input: string): string | null {
+  const raw = input.trim();
+  if (!raw) return null;
+  let u: URL;
+  try {
+    u = new URL(/^https?:\/\//i.test(raw) ? raw : `https://${raw}`);
+  } catch {
+    return null;
+  }
+  if (u.protocol === "http:") u.protocol = "https:";
+  if (u.protocol !== "https:" || !u.hostname.includes(".")) return null;
+  u.searchParams.delete("uid");
+  return u.toString();
+}

@@ -41,3 +41,23 @@ describe("Partner-Ads affiliate-links", () => {
     expect(deeplinkTemplateFrom("https://www.partner-ads.com/dk/klikbanner.php?partnerid=52168")).toBeNull();
   });
 });
+
+import { cleanAffiliateLink, productAffiliateLink } from "@/lib/partnerads/links";
+
+describe("Affiliate-link pr. produkt", () => {
+  const T = "https://www.partner-ads.com/dk/klikbanner.php?partnerid=52168&bannerid=106900&htmlurl={url}";
+  it("bygges automatisk ud fra kampagnens link og produktets adresse", () => {
+    expect(productAffiliateLink({ product_url: "https://luxbaby.dk/products/x" }, T)).toBe(
+      "https://www.partner-ads.com/dk/klikbanner.php?partnerid=52168&bannerid=106900&htmlurl=https%3A%2F%2Fluxbaby.dk%2Fproducts%2Fx",
+    );
+    expect(productAffiliateLink({ product_url: "https://luxbaby.dk/products/x" }, null)).toBeNull();
+  });
+  it("eget link vinder over det automatiske", () => {
+    expect(productAffiliateLink({ manual_affiliate_url: "https://a.dk/x", product_url: "https://luxbaby.dk/p" }, T)).toBe("https://a.dk/x");
+  });
+  it("renser indtastede links (https, intet gammelt uid)", () => {
+    expect(cleanAffiliateLink("www.partner-ads.com/dk/klikbanner.php?partnerid=1&bannerid=2&uid=v8")).toBe("https://www.partner-ads.com/dk/klikbanner.php?partnerid=1&bannerid=2");
+    expect(cleanAffiliateLink("ikke et link")).toBeNull();
+    expect(cleanAffiliateLink("")).toBeNull();
+  });
+});

@@ -61,7 +61,7 @@ export async function rankAllProducts() {
       product_recent_videos: Number(p.product_recent_videos),
       production_cost_dkk: 0,
       trend_rank: p.trend_rank ?? null,
-      has_tracking: !!p.deeplink_template || /partner-ads\.com/i.test(p.affiliate_url ?? ""),
+      has_tracking: !!p.deeplink_template || /partner-ads\.com/i.test(p.manual_affiliate_url || p.affiliate_url || ""),
     });
     const score = allowed && !allowed.has(cat) ? 0 : res.score;
     updates.push({ id: p.id, score, expected_earnings: res.expected_earnings, breakdown: res.breakdown });

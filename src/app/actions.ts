@@ -16,7 +16,7 @@ import { createProjectForProduct } from "@/lib/pipeline/content";
 import { createSalesVideo } from "@/lib/pipeline/quick";
 import { approvePublishingJob } from "@/lib/pipeline/publish";
 import { importSalesCsv } from "@/lib/pipeline/partnerads";
-import { deeplinkTemplateFrom, partnerIdFrom } from "@/lib/partnerads/links";
+import { cleanAffiliateLink, deeplinkTemplateFrom, partnerIdFrom } from "@/lib/partnerads/links";
 import { addReferenceImage, generateReferenceImage, getActiveProfile, setPrimaryReference } from "@/lib/pipeline/influencer";
 import { revokeToken } from "@/lib/tiktok/api";
 import { decrypt, encrypt } from "@/lib/crypto";
@@ -282,6 +282,25 @@ export async function makeSalesVideo(formData: FormData) {
   }
   revalidatePath("/studio");
   redirect(`/studio?project=${id}&msg=${encodeURIComponent(msg)}`);
+}
+
+/** Gem/nulstil produktets eget affiliate-link. Et Partner-Ads-link lærer også kampagnen banner-ID'et. */
+export async function saveProductLink(formData: FormData) {
+  await requireAdmin();
+  const id = Number(formData.get("id"));
+  const back = str(formData, "back") || "/products";
+  if (formData.get("reset")) {
+    await query("UPDATE products SET manual_affiliate_url=NULL, updated_at=now() WHERE id=$1", [id]);
+    done(back, "Linket er nulstillet til det automatiske");
+  }
+  const link = cleanAffiliateLink(str(formData, "link"));
+  if (!link) done(back, "Linket kunne ikke læses – indsæt en fuld https-adresse");
+  const p = await one<any>("SELECT p.id, p.program_id, ap.deeplink_template FROM products p LEFT JOIN affiliate_programs ap ON ap.id=p.program_id WHERE p.id=$1", [id]);
+  if (!p) done(back, "Produktet findes ikke");
+  const auto = p.deeplink_template ? null : deeplinkTemplateFrom(link!);
+  if (auto) await query("UPDATE affiliate_programs SET deeplink_template=$2 WHERE id=$1 AND deeplink_template IS NULL", [p.program_id, auto]);
+  await query("UPDATE products SET manual_affiliate_url=$2, updated_at=now() WHERE id=$1", [id, link]);
+  done(back, auto ? "Link gemt – kampagnens affiliate-link er også lært" : "Link gemt");
 }
 
 export async function toggleExclude(formData: FormData) {
