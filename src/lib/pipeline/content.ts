@@ -75,7 +75,7 @@ async function ensureAffiliateLink(projectId: number, product: any) {
   const program = product.program_id ? await one<any>("SELECT * FROM affiliate_programs WHERE id=$1", [product.program_id]) : null;
   const subId = `v${projectId}`;
   const target = buildTrackedUrl({
-    affiliateUrl: product.affiliate_url,
+    affiliateUrl: product.manual_affiliate_url || product.affiliate_url,
     productUrl: product.product_url,
     deeplinkTemplate: program?.deeplink_template ?? null,
     subIdParam: s.partnerads_subid_param,

@@ -66,3 +66,16 @@ describe("Lav salgsvideo fra kampagne + produktlink", () => {
     expect(l.target_url).toContain(`uid=v${r2.projectId}`);
   });
 });
+
+describe("Eget affiliate-link på produktet bruges i videoen", () => {
+  it("manual_affiliate_url går forud for kampagnens skabelon", async () => {
+    const { createProjectForProduct } = await import("@/lib/pipeline/content");
+    const { query } = await import("@/lib/db");
+    const p = await one<any>("SELECT id FROM products WHERE name='Cam Cam Puslepude'");
+    await query("UPDATE products SET manual_affiliate_url=$2 WHERE id=$1", [p.id, "https://www.partner-ads.com/dk/klikbanner.php?partnerid=52168&bannerid=999&htmlurl=https://luxbaby.dk/products/cam-cam-puslepude"]);
+    const id = await createProjectForProduct(Number(p.id));
+    const l = await one<any>("SELECT l.target_url FROM video_projects vp JOIN affiliate_links l ON l.id=vp.affiliate_link_id WHERE vp.id=$1", [id]);
+    expect(l.target_url).toContain("bannerid=999");
+    expect(l.target_url).toContain(`uid=v${id}`);
+  });
+});
