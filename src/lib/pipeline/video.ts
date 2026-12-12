@@ -98,6 +98,16 @@ export async function composeAndQueuePublish(projectId: number) {
   await setProjectStatus(projectId, "PROCESSING", null, "COMPOSE");
   const clip = (await fetchBytes(clipAsset.url)).bytes;
   const audio = audioAsset ? (await fetchBytes(audioAsset.url)).bytes : null;
+  const product = project.product_id ? await one<any>("SELECT image_url, price FROM products WHERE id=$1", [project.product_id]) : null;
+  let productImage: Uint8Array | null = null;
+  if (product?.image_url) {
+    try {
+      productImage = await toJpeg((await fetchBytes(product.image_url)).bytes);
+    } catch (e) {
+      await log("warn", "compose", `Produktbillede kunne ikke hentes (${errMsg(e)}) – video laves uden produktkort`);
+    }
+  }
+  const price = product?.price ? `${new Intl.NumberFormat("da-DK", { maximumFractionDigits: 2 }).format(Number(product.price))} kr.` : null;
   const t0 = Date.now();
   const final = await composeTikTok({
     clip,
@@ -105,6 +115,8 @@ export async function composeAndQueuePublish(projectId: number) {
     text: script?.full_text ?? project.hook ?? "",
     tag: "AI-genereret · Annonce",
     cta: "Link i bio",
+    productImage,
+    price,
   });
   const media = await saveMedia(final.bytes, { kind: "final", mime: "video/mp4", projectId });
   let thumbUrl: string | null = null;

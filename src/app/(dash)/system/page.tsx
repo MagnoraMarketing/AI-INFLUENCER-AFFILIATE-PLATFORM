@@ -18,7 +18,7 @@ export default async function System({ searchParams }: { searchParams: Promise<{
   const counts = await rows<any>("SELECT status, count(*) c FROM jobs GROUP BY status");
   const migs = await rows<any>("SELECT * FROM schema_migrations ORDER BY version");
   return (
-    <Page title="System Logs" sub="Jobs, cron, logs, konfiguration" msg={msg ?? (migrated ? "Migreringer kørt" : error)}>
+    <Page title="System & logs" sub="Jobs, cron, logs, konfiguration" msg={msg ?? (migrated ? "Migreringer kørt" : error)}>
       <div className="grid g3">
         <Card title="Konfiguration (kun ja/nej – værdier vises aldrig)">
           <div className="kv">{Object.entries(cfg).flatMap(([k, v]) => [<div key={k}>{k}</div>, <div key={`${k}v`}><Badge s={v ? "OK" : "NO"} /></div>])}</div>

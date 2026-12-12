@@ -1,27 +1,33 @@
+"use client";
+import { usePathname } from "next/navigation";
+
+// Enkel menu: det man bruger dagligt øverst, opsætning og drift nederst.
 const SECTIONS: [string, [string, string][]][] = [
-  ["Overblik", [["/", "Overview"], ["/ai", "Video & AI"], ["/influencer", "AI Influencer"]]],
-  ["Produkter", [["/products", "Products"], ["/rankings", "Product Rankings"]]],
-  ["Indhold", [["/studio", "Video Studio"], ["/library", "Video Library"], ["/calendar", "Publishing Calendar"]]],
-  ["Resultater", [["/analytics", "TikTok Analytics"], ["/revenue", "Affiliate Revenue"]]],
-  ["Integrationer", [["/partner-ads", "Partner-Ads Integration"], ["/tiktok", "TikTok Integration"]]],
-  ["Kontrol", [["/costs", "Cost Management"], ["/system", "System Logs"]]],
+  ["Dagligt", [["/", "Overblik"], ["/library", "Mine videoer"], ["/calendar", "Udgivelsesplan"]]],
+  ["Produkter", [["/products", "Produkter"], ["/rankings", "Bedste produkter"]]],
+  ["Resultater", [["/revenue", "Indtjening"], ["/analytics", "TikTok-statistik"]]],
+  ["Opsætning", [["/influencer", "Kelly (influencer)"], ["/partner-ads", "Kampagner (Partner-Ads)"], ["/ai", "Video & AI"], ["/tiktok", "TikTok-konto"]]],
+  ["Drift", [["/costs", "Omkostninger"], ["/system", "System & logs"]]],
 ];
 
 export function Nav() {
+  const path = usePathname() || "/";
+  const active = (href: string) => (href === "/" ? path === "/" : path.startsWith(href));
   return (
     <nav className="nav">
+      <a href="/studio" className={`cta${active("/studio") ? " on" : ""}`}>+ Lav salgsvideo</a>
       {SECTIONS.map(([sec, links]) => (
         <div key={sec}>
           <div className="sec">{sec}</div>
           {links.map(([href, label]) => (
-            <a key={href} href={href}>
+            <a key={href} href={href} className={active(href) ? "on" : undefined}>
               {label}
             </a>
           ))}
         </div>
       ))}
       <form action="/api/auth/logout" method="post" style={{ padding: "16px 10px" }}>
-        <button type="submit">Log ud</button>
+        <button type="submit" className="ghost">Log ud</button>
       </form>
     </nav>
   );

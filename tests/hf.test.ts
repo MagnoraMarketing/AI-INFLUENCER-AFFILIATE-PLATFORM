@@ -63,6 +63,11 @@ describe("Tekst og undertekster", () => {
     expect(ass).toContain("AI-genereret");
     expect(ass).toContain("[Events]");
   });
+  it("viser prisen ved produktkortet", () => {
+    const ass = buildAss(buildCues("Annonce. Fede leggings.", 6), { tag: "Annonce", duration: 6, price: "59,16 kr." });
+    expect(ass).toMatch(/Dialogue: 2,[^\n]*Price,,0,0,0,,59,16 kr\./);
+    expect(buildAss([], { tag: "Annonce", duration: 6 })).not.toContain(",Price,,");
+  });
   it("skjuler HF-tokens i logs", () => {
     expect(redactString("token hf_abcdefghijklmnopqrstuvwxyz123")).not.toContain("hf_abcdefghij");
   });

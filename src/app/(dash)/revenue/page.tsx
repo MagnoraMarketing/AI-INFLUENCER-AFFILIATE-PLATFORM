@@ -40,7 +40,7 @@ export default async function Revenue({ searchParams }: { searchParams: Promise<
       <tbody>{data.map(([k, a]) => <tr key={k}><td>{k}</td><td className="num">{a.videos}</td><td className="num">{num(a.clicks)}</td><td className="num">{num(a.sales)}</td><td className="num">{dkk(a.commission)}</td></tr>)}</tbody></table>
   );
   return (
-    <Page title="Affiliate Revenue" sub="Kun faktiske salg og kommissioner fra Partner-Ads. Intet estimeres her." msg={msg}>
+    <Page title="Indtjening" sub="Kun faktiske salg og kommissioner fra Partner-Ads. Intet estimeres her." msg={msg}>
       <div className="grid g3">
         <div className="card stat"><div className="label">Salg</div><div className="value">{num(tot?.sales ?? 0)}</div></div>
         <div className="card stat"><div className="label">Kommission (faktisk)</div><div className="value">{dkk(tot?.comm ?? 0)}</div></div>

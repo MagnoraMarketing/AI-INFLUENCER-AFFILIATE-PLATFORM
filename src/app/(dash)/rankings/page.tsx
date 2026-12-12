@@ -11,7 +11,7 @@ export default async function Rankings({ searchParams }: { searchParams: Promise
      WHERE NOT p.is_excluded AND COALESCE(p.score,0) > 0 ORDER BY p.score DESC LIMIT 50`,
   );
   return (
-    <Page title="Product Rankings" sub="Rangeret efter forventet nettoindtjening pr. video. Grøn = faktiske data, gul = estimat." msg={msg}>
+    <Page title="Bedste produkter" sub="Rangeret efter forventet nettoindtjening pr. video. Grøn = faktiske data, gul = estimat." msg={msg}>
       <Card right={<form action={runCronTask}><input type="hidden" name="task" value="analytics" /><input type="hidden" name="back" value="/rankings" /><button>Genberegn</button></form>}>
         <table>
           <thead><tr><th>#</th><th>Produkt</th><th className="num">Pris</th><th className="num">Forv. netto/video</th><th>Grundlag</th><th>Rangeret</th></tr></thead>

@@ -14,7 +14,7 @@ export default async function PartnerAds({ searchParams }: { searchParams: Promi
     `SELECT a.*, (SELECT count(*) FROM products p WHERE p.program_id=a.id) AS products FROM affiliate_programs a WHERE network='partner-ads' ORDER BY is_approved DESC, category, merchant`,
   );
   return (
-    <Page title="Partner-Ads Integration" sub="Kun godkendte programmer bruges. Provisioner er dine egne satser og låst mod overskrivning." msg={msg}>
+    <Page title="Kampagner (Partner-Ads)" sub="Kun godkendte programmer bruges. Provisioner er dine egne satser og låst mod overskrivning." msg={msg}>
       <div className="grid g2">
         <Card title="Forbindelse">
           <div className="kv">

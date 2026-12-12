@@ -4,6 +4,7 @@ import { row, rows } from "@/lib/safe";
 import { configStatus } from "@/lib/env";
 import { formatCph } from "@/lib/time";
 import { toggleEmergencyStop, runCronTask } from "../actions";
+import { getActiveProfile } from "@/lib/pipeline/influencer";
 
 export default async function Overview({ searchParams }: { searchParams: Promise<{ msg?: string }> }) {
   const { msg } = await searchParams;
@@ -27,59 +28,114 @@ export default async function Overview({ searchParams }: { searchParams: Promise
     `SELECT vp.id, vp.slot_at, vp.status, vp.stage, p.name FROM video_projects vp LEFT JOIN products p ON p.id=vp.product_id
      WHERE vp.slot_at > now() - interval '1 hour' ORDER BY vp.slot_at LIMIT 6`,
   );
+  try { await getActiveProfile(); } catch {}
+  const setup = await row<any>(`SELECT
+    (SELECT count(*) FROM influencer_assets a JOIN influencer_profiles p ON p.id=a.profile_id AND p.is_active WHERE a.kind='reference_image') AS refs,
+    (SELECT count(*) FROM affiliate_programs WHERE is_approved AND is_active AND deeplink_template IS NOT NULL) AS campaigns,
+    (SELECT count(*) FROM tiktok_accounts WHERE is_active) AS tiktok`);
+  const latest = await rows<any>(
+    `SELECT DISTINCT ON (vp.id) vp.id, vp.status, p.name, a.url AS thumb FROM video_projects vp
+     LEFT JOIN products p ON p.id=vp.product_id
+     LEFT JOIN video_assets a ON a.video_project_id=vp.id AND a.kind='thumbnail'
+     ORDER BY vp.id DESC, a.id DESC LIMIT 4`,
+  );
+  const steps: { ok: boolean; title: string; text: string; href: string; action: string }[] = [
+    { ok: !!hf?.connected, title: "Forbind Hugging Face", text: "Gratis video, stemme og billeder (0 kr.)", href: "/ai", action: "Indsæt token" },
+    { ok: Number(setup?.refs ?? 0) > 0, title: "Kelly er klar", text: "Fast ansigt i alle videoer", href: "/influencer", action: "Se Kelly" },
+    { ok: Number(setup?.campaigns ?? 0) > 0, title: "Kampagne med affiliate-link", text: `${num(setup?.campaigns ?? 0)} kampagne(r) klar til sporbare links`, href: "/partner-ads", action: "Indsæt link" },
+    { ok: Number(setup?.tiktok ?? 0) > 0, title: "Forbind TikTok (valgfrit)", text: "Ellers downloader du videoen og deler selv", href: "/tiktok", action: "Forbind" },
+  ];
+  const ready = steps.slice(0, 3).every((x) => x.ok);
   return (
-    <Page title="Overview" sub="Status for influencer, produkter, videoer og indtjening" msg={msg}>
+    <Page title="Overblik" sub="Kelly laver salgsvideoer til dine Partner-Ads-kampagner" msg={msg}>
+      <section className="hero card">
+        <div>
+          <h2 style={{ margin: 0 }}>{ready ? "Klar til næste salgsvideo" : "Kom i gang – 3 trin"}</h2>
+          <p className="muted" style={{ margin: "4px 0 0" }}>
+            Vælg en kampagne og indsæt et produktlink. Kelly laver manuskript, stemme og en 9:16-video med produkt, pris og sporbart link.
+          </p>
+        </div>
+        <a className="btn primary big" href="/studio">+ Lav salgsvideo</a>
+      </section>
+
       <div className="grid g4">
-        <Stat label="Importerede produkter" value={num(c?.products ?? 0)} hint="kun godkendte programmer" />
-        <Stat label="Producerede videoer" value={num(c?.produced ?? 0)} />
-        <Stat label="Publicerede videoer" value={num(c?.published ?? 0)} hint="bekræftet af TikTok" />
-        <Stat label="Planlagte videoer" value={num(c?.scheduled ?? 0)} />
-        <Stat label="Samlede klik" value={num(c?.clicks ?? 0)} />
-        <Stat label="Samlede salg" value={num(c?.sales ?? 0)} hint="faktiske, importeret" />
-        <Stat label="Samlet kommission" value={dkk(c?.commission ?? 0)} hint="faktisk" />
-        <Stat
-          label="Gratis AI i dag"
-          value={hf ? `${Math.max(0, hf.maxRuns - hf.runsLast24h)} kald tilbage` : "Ukendt"}
-          hint={hf ? <a href="/ai">{hf.label}</a> : <a href="/ai">Forbind Hugging Face</a>}
-        />
+        {steps.map((st, i) => (
+          <a key={st.title} href={st.href} className={`card setup${st.ok ? " done" : ""}`}>
+            <div className="stepnum">{st.ok ? "✓" : i + 1}</div>
+            <div>
+              <b>{st.title}</b>
+              <div className="small muted">{st.text}</div>
+              {!st.ok ? <div className="small" style={{ marginTop: 4, color: "var(--accent)" }}>{st.action} →</div> : null}
+            </div>
+          </a>
+        ))}
       </div>
+
+      <div className="grid g4">
+        <Stat label="Videoer lavet" value={num(c?.produced ?? 0)} hint={`${num(c?.published ?? 0)} udgivet på TikTok`} />
+        <Stat label="Klik på links" value={num(c?.clicks ?? 0)} />
+        <Stat label="Salg" value={num(c?.sales ?? 0)} hint="fra Partner-Ads" />
+        <Stat label="Indtjening" value={dkk(c?.commission ?? 0)} hint="faktisk kommission" />
+      </div>
+
       <div className="grid g2">
-        <Card title="Systemstatus">
+        <Card title="Seneste videoer" right={<a className="small" href="/library">Se alle →</a>}>
+          {latest.length ? (
+            <div className="vgrid">
+              {latest.map((v) => (
+                <a key={v.id} href={`/studio?project=${v.id}`} className="vcard">
+                  {v.thumb ? <img src={v.thumb} alt="" /> : <div className="ph">Ingen video endnu</div>}
+                  <div className="small" style={{ fontWeight: 600 }}>{v.name?.slice(0, 40) ?? `#${v.id}`}</div>
+                  <Badge s={v.status} />
+                </a>
+              ))}
+            </div>
+          ) : <p className="muted">Ingen videoer endnu. Tryk “Lav salgsvideo”.</p>}
+        </Card>
+        <Card title="Næste automatiske videoer">
+          <table>
+            <tbody>
+              {upcoming.map((u) => (
+                <tr key={u.id}><td className="small muted">{formatCph(u.slot_at)}</td><td><a href={`/studio?project=${u.id}`}>{u.name}</a></td><td><Badge s={u.status} /></td></tr>
+              ))}
+              {!upcoming.length ? <tr><td className="muted">Planlægges automatisk hver morgen kl. 06</td></tr> : null}
+            </tbody>
+          </table>
+          <p className="small muted" style={{ marginTop: 8 }}>
+            Gratis AI i dag: {hf ? `${Math.max(0, hf.maxRuns - hf.runsLast24h)} af ${hf.maxRuns} kald tilbage` : "ukendt"}
+            {Number(c?.waiting ?? 0) > 0 ? ` · ${num(c?.waiting)} venter på næste gratis kvote` : ""}
+          </p>
+        </Card>
+      </div>
+
+      <details className="card">
+        <summary><b>Avanceret: systemstatus og handlinger</b> {Number(c?.failed24 ?? 0) > 0 ? <Badge s="FAILED" /> : null}</summary>
+        <div className="grid g2" style={{ marginTop: 12 }}>
           <div className="kv">
             <div>Nødstop</div><div>{stop?.value === true ? <Badge s="BLOCKED" /> : <Badge s="OK" />}</div>
             <div>Database</div><div><Badge s={cfg.database ? "OK" : "NO"} /></div>
             <div>Hugging Face</div><div>{hf?.connected ? <Badge s="OK" /> : <a href="/ai"><Badge s="NO" /></a>}</div>
             <div>Gratis generering</div><div><Badge s={hf?.allowed ? "OK" : "BLOCKED"} /> <span className="small muted">{hf?.label ?? ""}</span></div>
-            <div>Partner-Ads</div><div><Badge s={cfg.partnerAdsKey ? "OK" : "NO"} /></div>
+            <div>Partner-Ads API</div><div><Badge s={cfg.partnerAdsKey ? "OK" : "NO"} /></div>
             <div>TikTok-app</div><div><Badge s={cfg.tiktok ? "OK" : "NO"} /></div>
             <div>Fejlede jobs (24 t)</div><div>{num(c?.failed24 ?? 0)}</div>
-            <div>Venter på gratis generering</div><div>{num(c?.waiting ?? 0)}</div>
+            <div>Importerede produkter</div><div>{num(c?.products ?? 0)}</div>
             <div>Seneste cron</div><div className="small">{lastCron ? `${formatCph(lastCron.created_at)} – ${lastCron.message}` : "–"}</div>
           </div>
-        </Card>
-        <Card title="Handlinger">
-          <div className="row">
-            <form action={runCronTask}><input type="hidden" name="task" value="daily" /><input type="hidden" name="back" value="/" /><button className="primary">Kør dagligt flow nu</button></form>
-            <form action={runCronTask}><input type="hidden" name="task" value="publish" /><input type="hidden" name="back" value="/" /><button>Publicér forfaldne</button></form>
-            <form action={runCronTask}><input type="hidden" name="task" value="analytics" /><input type="hidden" name="back" value="/" /><button>Opdatér analytics</button></form>
+          <div>
+            <div className="row">
+              <form action={runCronTask}><input type="hidden" name="task" value="daily" /><input type="hidden" name="back" value="/" /><button>Kør dagligt flow nu</button></form>
+              <form action={runCronTask}><input type="hidden" name="task" value="publish" /><input type="hidden" name="back" value="/" /><button>Publicér forfaldne</button></form>
+              <form action={runCronTask}><input type="hidden" name="task" value="analytics" /><input type="hidden" name="back" value="/" /><button>Opdatér statistik</button></form>
+            </div>
+            <form action={toggleEmergencyStop} style={{ marginTop: 14 }}>
+              <input type="hidden" name="back" value="/" />
+              <input type="hidden" name="on" value={stop?.value === true ? "false" : "true"} />
+              <button className={stop?.value === true ? "" : "danger"}>{stop?.value === true ? "Deaktivér nødstop" : "AKTIVÉR NØDSTOP"}</button>
+            </form>
           </div>
-          <hr style={{ border: 0, borderTop: "1px solid var(--border)", margin: "14px 0" }} />
-          <form action={toggleEmergencyStop}>
-            <input type="hidden" name="back" value="/" />
-            <input type="hidden" name="on" value={stop?.value === true ? "false" : "true"} />
-            <button className={stop?.value === true ? "" : "danger"}>{stop?.value === true ? "Deaktivér nødstop" : "AKTIVÉR NØDSTOP"}</button>
-          </form>
-          <h3 style={{ marginTop: 16 }}>Kommende slots</h3>
-          <table>
-            <tbody>
-              {upcoming.map((u) => (
-                <tr key={u.id}><td>{formatCph(u.slot_at)}</td><td><a href={`/studio?project=${u.id}`}>{u.name}</a></td><td><Badge s={u.status} /></td></tr>
-              ))}
-              {!upcoming.length ? <tr><td className="muted">Ingen planlagte slots endnu</td></tr> : null}
-            </tbody>
-          </table>
-        </Card>
-      </div>
+        </div>
+      </details>
     </Page>
   );
 }

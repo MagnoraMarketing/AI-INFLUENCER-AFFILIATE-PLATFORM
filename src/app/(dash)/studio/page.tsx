@@ -26,8 +26,8 @@ export default async function Studio({ searchParams }: { searchParams: Promise<{
   const video = assets.find((a) => a.kind === "final") ?? assets.find((a) => a.kind === "video");
   const audio = assets.find((a) => a.kind === "audio");
   return (
-    <Page title="Video Studio" sub="Produkt · hook · manuskript · voiceover · undertekster · CTA · link · videoprompt" msg={msg}>
-      <Card title="Lav salgsvideo">
+    <Page title="Lav salgsvideo" sub="Vælg kampagne, indsæt evt. et produktlink – Kelly laver resten" msg={msg}>
+      <section className="card hero-form">
         <form action={makeSalesVideo} className="row" style={{ alignItems: "flex-end", flexWrap: "wrap", gap: 10 }}>
           <label style={{ flex: "0 1 260px" }}>
             <div className="small muted">1. Kampagne</div>
@@ -40,28 +40,28 @@ export default async function Studio({ searchParams }: { searchParams: Promise<{
             </select>
           </label>
           <label style={{ flex: "1 1 360px" }}>
-            <div className="small muted">2. Produktlink eller affiliate-link fra Partner-Ads (valgfrit – tomt = bedste trend-produkt)</div>
-            <input name="link" placeholder="https://www.babysam.dk/… eller https://www.partner-ads.com/dk/klikbanner.php?…" />
+            <div className="small muted">2. Produktlink (valgfrit – tomt felt = bedste trend-produkt)</div>
+            <input name="link" placeholder="Indsæt link fra butikken eller fra Partner-Ads" />
           </label>
-          <button className="primary">Lav salgsvideo</button>
+          <button className="primary big">Lav salgsvideo</button>
         </form>
-        <p className="small muted" style={{ marginTop: 6 }}>
-          Kelly præsenterer produktet i en lodret 9:16-video med hook, fordele, pris og opfordring – klar til TikTok, Reels og Shorts.
-          Affiliate-linket med sporing laves automatisk. Det tager et par minutter; siden opdateres når den er klar.
+        <p className="small muted" style={{ margin: "10px 0 0" }}>
+          Kelly viser produktet med billede og pris i en lodret 9:16-video med hook og opfordring – klar til TikTok, Reels og Shorts.
+          Det sporbare affiliate-link laves automatisk. Det tager et par minutter.
         </p>
-      </Card>
+      </section>
       <div className="grid" style={{ gridTemplateColumns: "260px 1fr" }}>
-        <Card title="Projekter">
+        <Card title="Seneste videoer">
           {projects.map((p) => (
             <div key={p.id} style={{ padding: "4px 0", borderBottom: "1px solid var(--border)" }}>
               <a href={`/studio?project=${p.id}`} style={{ fontWeight: p.id === id ? 700 : 400 }}>#{p.id} {p.name?.slice(0, 34)}</a>
               <div className="small"><Badge s={p.status} /> <span className="muted">{p.stage} · {formatCph(p.slot_at ?? p.created_at)}</span></div>
             </div>
           ))}
-          {!projects.length ? <p className="muted small">Ingen projekter. Vælg “Lav video” under Products, eller kør det daglige flow.</p> : null}
+          {!projects.length ? <p className="muted small">Ingen videoer endnu.</p> : null}
         </Card>
         <div>
-          {!vp ? <Card><p className="muted">Vælg et projekt.</p></Card> : (
+          {!vp ? <Card><p className="muted">Når du laver din første salgsvideo, vises manuskript, video og tekst til opslaget her.</p></Card> : (
             <>
               <Card title={`#${vp.id} · ${vp.name ?? ""}`} right={<Badge s={vp.status} />}>
                 {vp.error ? <div className="alert a-warn">{vp.error}</div> : null}
