@@ -11,7 +11,7 @@ import { log, errMsg } from "../logger";
 import { primaryReferenceImage } from "./influencer";
 import { hfVideo } from "../hf/service";
 import { fetchBytes, saveMedia } from "../media/store";
-import { composeTikTok, thumbnail, toJpeg } from "../video/ffmpeg";
+import { composeTikTok, stillClip, thumbnail, toJpeg } from "../video/ffmpeg";
 
 async function setProjectStatus(projectId: number, status: string, error: string | null, stage?: string) {
   await query(
@@ -64,7 +64,23 @@ export async function startGeneration(projectId: number) {
   );
   await setProjectStatus(projectId, "PROCESSING", null, "VIDEO");
   try {
-    const clip = await hfVideo(image, prompt, projectId);
+    let clip: Uint8Array;
+    try {
+      clip = await hfVideo(image, prompt, projectId);
+    } catch (e) {
+      if (!(e instanceof ParkError)) throw e;
+      // Ingen gratis GPU lige nu (kvote brugt / ikke forbundet) → gratis klip uden GPU, så videoen bliver færdig nu.
+      await log("info", "video", `Projekt ${projectId}: ${e.message} – laver gratis video uden AI-bevægelse (billede + zoom)`);
+      const still = await stillClip(image, 5);
+      const media = await saveMedia(still, { kind: "clip", mime: "video/mp4", projectId });
+      await query(
+        `INSERT INTO video_assets (video_project_id, kind, url, media_id, mime_type, size_bytes, source) VALUES ($1,'video',$2,$3,'video/mp4',$4,'ffmpeg:still')`,
+        [projectId, media.url, media.id, media.size],
+      );
+      await query(`UPDATE video_generations SET status='FAILED', error=$2, finished_at=now() WHERE id=$1`, [gen!.id, `Gratis GPU ikke tilgængelig – brugte billede + zoom`]);
+      await enqueue("video.compose", { projectId }, { idempotencyKey: `compose:${projectId}:still:${gen!.id}`, videoProjectId: projectId, maxAttempts: 2 });
+      return { generationId: gen!.id, fallback: "still" };
+    }
     const media = await saveMedia(clip, { kind: "clip", mime: "video/mp4", projectId });
     await query(
       `INSERT INTO video_assets (video_project_id, kind, url, media_id, mime_type, size_bytes, source) VALUES ($1,'video',$2,$3,'video/mp4',$4,'huggingface:wan-2.2')`,

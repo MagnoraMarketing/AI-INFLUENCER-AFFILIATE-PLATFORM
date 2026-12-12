@@ -105,7 +105,7 @@ describe("BabySam via Partner-Ads (program 7013)", () => {
     await runJobs({ budgetMs: 280_000 });
 
     const vp = await one<any>("SELECT * FROM video_projects WHERE id=$1", [projectId]);
-    expect(["BLOCKED", "WAITING_FOR_FREE_GENERATION"]).toContain(vp.status);
+    expect(vp.stage).not.toBe("SCRIPT");
     const link = await one<any>("SELECT * FROM affiliate_links WHERE id=$1", [vp.affiliate_link_id]);
     const u = new URL(link.target_url);
     expect(u.hostname).toBe("www.partner-ads.com");
